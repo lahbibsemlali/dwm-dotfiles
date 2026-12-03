@@ -1,0 +1,3 @@
+# Preserve release and patch context whitespace verbatim.
+vendor/dwm/** -whitespace
+patches/*.patch -whitespace
