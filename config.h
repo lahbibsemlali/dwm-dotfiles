@@ -60,6 +60,7 @@ static const Key keys[] = {
     RUN(MOD, XK_b, "browser"),
     RUN(MOD, XK_e, "files"),
     { MOD, XK_space, spawn, {.v = dmenucmd} },
+    RUN(MOD, XK_w, "windows"),
     RUN(MOD|ShiftMask, XK_space, "layout"),
     RUN(MOD, XK_v, "clipboard"),
     RUN(MOD, XK_period, "emoji"),

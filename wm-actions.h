@@ -61,6 +61,28 @@ followtag(const Arg *arg)
     }
 }
 
+static unsigned int
+windowviewtag(const Client *c)
+{
+    /* Reveal one tag when a window is hidden, keeping an existing combined view. */
+    return ISVISIBLE(c) ? 0 : c->tags & (0U - c->tags);
+}
+
+static void
+activatewindow(Client *c)
+{
+    unsigned int tagmask = windowviewtag(c);
+
+    if (c->mon != selmon) {
+        unfocus(selmon->sel, 0);
+        selmon = c->mon;
+    }
+    if (tagmask)
+        view(&(Arg){.ui = tagmask});
+    focus(c);
+    restack(selmon);
+}
+
 static void
 togglescratch(const Arg *arg)
 {

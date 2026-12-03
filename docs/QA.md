@@ -23,7 +23,8 @@ The enhanced desktop passed its first local `./verify-live` check. The correct b
 - [x] Open, hide and reopen the scratch terminal with Super+grave. Verified by the user in the enhanced session.
 - [x] Open desktop controls with Super+Alt+D. Verified by the user in the enhanced session.
 - [ ] Launch an app using Super+Space. Check application colors, labels, fonts, launcher focus and the interactive bar.
-- [ ] Open the project picker with Super+Alt+Enter, select a repository, and use `pwd` in the new Kitty window to verify its directory.
+- [x] Open the project picker with Super+Alt+Enter and select a repository. The user confirmed it opened the selected project.
+- [ ] Use Super+W to select an open window on another workspace and on the Dell. Check that each window gains focus and stays on its display.
 - [ ] Check the centered clock and right-side pills on both displays. Click network, Bluetooth, volume, settings and power to verify their menus. Scroll on volume and confirm the output level changes.
 - [ ] Copy text, take a region capture and check both entries in Super+V. Press Escape to dismiss CopyQ.
 - [ ] Send a test alert with `notify-send "Desktop check" "Dunst is active"`. Open history with Super+Shift+N.

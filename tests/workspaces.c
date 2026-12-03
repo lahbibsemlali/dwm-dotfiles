@@ -63,6 +63,13 @@ __wrap_XDestroyWindow(Display *display, Window window)
     return 0;
 }
 
+XWMHints *
+__wrap_XGetWMHints(Display *display, Window window)
+{
+    (void)display; (void)window;
+    return NULL;
+}
+
 static void
 checkpanel(Monitor *m, unsigned int tags, int expect_battery)
 {
@@ -102,8 +109,9 @@ int
 main(void)
 {
     Monitor *dell;
-    Client terminal = {.tags = 1U}, browser = {.tags = 2U};
+    Client terminal = {.tags = 1U}, browser = {.tags = 2U, .win = 12};
     Client external = {.tags = 4U};
+    XEvent activation = {0};
 
     screens = 2;
     assert(updategeom());
@@ -115,6 +123,17 @@ main(void)
     terminal.mon = browser.mon = mons;
     terminal.next = &browser;
     mons->clients = &terminal;
+    assert(windowviewtag(&terminal) == 0 && windowviewtag(&browser) == 2U);
+    browser.tags |= 8U;
+    assert(windowviewtag(&browser) == 2U);
+    browser.tags = 2U;
+    netatom[NetActiveWindow] = 112;
+    activation.xclient.window = browser.win;
+    activation.xclient.message_type = netatom[NetActiveWindow];
+    activation.xclient.format = 32;
+    activation.xclient.data.l[0] = 1; /* Ordinary application request */
+    clientmessage(&activation);
+    assert(browser.isurgent && selmon == mons && mons->tagset[0] == 1U);
     screens = 2;
     assert(updategeom());
     dell = mons->next;
@@ -132,6 +151,10 @@ main(void)
     checkpanel(dell, 4U, 0);
 
     external.mon = dell;
+    assert(windowviewtag(&external) == 0);
+    dell->tagset[dell->seltags] = SCRATCHTAG;
+    assert(windowviewtag(&external) == 4U);
+    dell->tagset[dell->seltags] = 4U;
     dell->clients = dell->stack = &external;
     screens = 1;
     assert(updategeom());

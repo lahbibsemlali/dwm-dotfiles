@@ -46,6 +46,7 @@ If an existing display manager already points to a user-owned X11 launcher, add 
 | Action | Keys |
 | --- | --- |
 | Launch apps, open a terminal, or pick a Git project | Super+Space, Super+Enter, Super+Alt+Enter |
+| Find and focus an open window across workspaces | Super+W |
 | Open browser or files | Super+B or Super+E |
 | Toggle the scratch terminal | Super+grave (the key usually left of 1) |
 | Open the shared scratch tag or send a window there | Super+S or Super+Shift+S |
@@ -61,6 +62,8 @@ If an existing display manager already points to a user-owned X11 launcher, add 
 | Full shortcut list | Super+H |
 
 You can drag with **Super+left mouse**, resize with **Super+right mouse**, and click a tag to select it. The scratch terminal lives on tag 0 of the current monitor. Leave that tag empty until you open the scratch terminal if you want it to spawn automatically. On a multiple-layout profile, **Super+Shift+Space** toggles the input layout, with **Alt+Shift** also available.
+
+Use **Super+W** to search open windows by application or title. Pressing **Enter** focuses the selected window on its current workspace and display. **Esc** cancels.
 
 The primary screen keeps workspaces 1 and 2 for the terminal and browser. Each attached display takes one free workspace, starting with 3. Its bar shows the assigned number and displays tag 0 only when you open the scratch terminal there. **Super+number** focuses the screen that owns that workspace. On disconnect, windows return to the primary screen with their workspace numbers. A display connected when every workspace is in use falls back to dwm’s per-monitor tag controls.
 

@@ -1,6 +1,7 @@
 Super + Enter          Terminal
 Super + Alt + Enter    Find a Git project and open Kitty there
 Super + Space          Applications
+Super + W              Find and focus an open window
 Super + B              Browser
 Super + E              Files
 Super + Q              Close window

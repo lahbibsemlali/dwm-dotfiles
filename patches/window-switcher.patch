@@ -1,0 +1,15 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -518,8 +518,10 @@
+ 		|| cme->data.l[2] == netatom[NetWMFullscreen])
+ 			setfullscreen(c, (cme->data.l[0] == 1 /* _NET_WM_STATE_ADD    */
+ 				|| (cme->data.l[0] == 2 /* _NET_WM_STATE_TOGGLE */ && !c->isfullscreen)));
+-	} else if (cme->message_type == netatom[NetActiveWindow]) {
+-		if (c != selmon->sel && !c->isurgent)
++	} else if (cme->message_type == netatom[NetActiveWindow] && cme->format == 32) {
++		if (cme->data.l[0] == 2) /* EWMH pager request, used by Rofi */
++			activatewindow(c);
++		else if (c != selmon->sel && !c->isurgent)
+ 			seturgent(c, 1);
+ 	}
+ }

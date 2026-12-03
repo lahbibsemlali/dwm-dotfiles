@@ -122,6 +122,14 @@ class DesktopTests(unittest.TestCase):
         env["DWM_PROJECTS_DIR"] = str(projects)
         self.run_command("bin/dwm-action", "project-terminal", env=env)
 
+    def test_window_picker_uses_rofi_window_mode(self):
+        env = self.stub("rofi", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        self.run_command("bin/dwm-action", "windows", env=env)
+        self.assertEqual(self.log.read_text().splitlines()[:6], [
+            "-theme", str(ROOT / ".build/config/rofi.rasi"), "-show", "window",
+            "-matching", "fuzzy",
+        ])
+
     def test_hdmi_extension_reuses_preferred_modes_and_caches_topology(self):
         env = self.stub("xrandr", '''if [ "$1" = --current ]; then
     printf '%s\\n' 'eDP-1 connected primary 1920x1080' 'HDMI-1 connected 1920x1080' 'HDMI-2 disconnected'
@@ -153,7 +161,8 @@ fi
     def test_external_workspace_attachment_and_panel(self):
         source = self.temp / "dwm-source"
         shutil.copytree(ROOT / "vendor/dwm", source)
-        for name in ("smart-gaps.patch", "external-workspace.patch", "native-panel.patch"):
+        for name in ("smart-gaps.patch", "external-workspace.patch", "native-panel.patch",
+                     "window-switcher.patch"):
             with (ROOT / "patches" / name).open() as patch:
                 subprocess.run(["patch", "-s", "-p1"], cwd=source, stdin=patch, check=True)
         subprocess.run(["python3", ROOT / "theme/render.py", source], check=True)
@@ -161,7 +170,7 @@ fi
             shutil.copyfile(ROOT / name, source / name)
         test = self.temp / "test-workspaces"
         stubs = ["XineramaIsActive", "XineramaQueryScreens", "XQueryPointer",
-                 "XUnmapWindow", "XDestroyWindow", "drw_fontset_getwidth"]
+                 "XUnmapWindow", "XDestroyWindow", "XGetWMHints", "drw_fontset_getwidth"]
         subprocess.run([
             "cc", "-std=c99", "-Wno-deprecated-declarations", "-D_DEFAULT_SOURCE",
             "-DXINERAMA", '-DVERSION="6.8"',

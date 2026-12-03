@@ -205,6 +205,7 @@ case "${1-}" in
     browser) open_browser ;;
     files) exec thunar ;;
     launcher) exec "${menu[@]}" -monitor "${2:-0}" -show drun ;;
+    windows) exec "${menu[@]}" -show window -matching fuzzy -window-format '{c:16}  {t}' ;;
     clipboard)
         # dwm has no system tray. Let CopyQ hide its main window on Escape.
         exec copyq eval '
