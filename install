@@ -148,6 +148,8 @@ def main():
     targets = {
         launcher: ROOT / "session",
         config / "xdg-desktop-portal/dwm-portals.conf": ROOT / "dwm-portals.conf",
+        config / "dwm/kitty.conf": ROOT / ".build/config/kitty.conf",
+        config / "dwm/prompt.zsh": ROOT / "theme/prompt.zsh",
     }
     if args.profile:
         targets[config / "dwm/profile.sh"] = ROOT / "profiles" / (args.profile + ".sh")

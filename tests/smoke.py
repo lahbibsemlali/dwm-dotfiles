@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -37,6 +38,8 @@ class DesktopTests(unittest.TestCase):
         portal.symlink_to("previous.conf")
         launcher = self.home / ".local/bin/dwm-session"
         profile = self.home / ".config/dwm/profile.sh"
+        kitty = self.home / ".config/dwm/kitty.conf"
+        prompt = self.home / ".config/dwm/prompt.zsh"
         options = ["--home", self.home, "--legacy-session", legacy, "--profile", "thinkpad-x1c6"]
 
         self.assertIn("Back up and link", self.run_command("install", *options))
@@ -47,6 +50,8 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(legacy.resolve(), ROOT / "session")
         self.assertEqual(portal.resolve(), ROOT / "dwm-portals.conf")
         self.assertEqual(profile.resolve(), ROOT / "profiles/thinkpad-x1c6.sh")
+        self.assertEqual(kitty.resolve(), ROOT / ".build/config/kitty.conf")
+        self.assertEqual(prompt.resolve(), ROOT / "theme/prompt.zsh")
         checkpoint = self.checkpoint()
         self.assertEqual(checkpoint.stat().st_mode & 0o777, 0o700)
         self.assertIn("already current", self.run_command("install", "--apply", *options))
@@ -55,6 +60,8 @@ class DesktopTests(unittest.TestCase):
             self.run_command("install", "--home", self.home, "--rollback", checkpoint)
             self.assertFalse(launcher.is_symlink())
             self.assertFalse(profile.is_symlink())
+            self.assertFalse(kitty.is_symlink())
+            self.assertFalse(prompt.is_symlink())
             self.assertEqual(os.readlink(portal), "previous.conf")
             self.assertEqual(legacy.read_text(), "old executable")
             self.assertEqual(legacy.stat().st_mode & 0o777, 0o700)
@@ -129,6 +136,23 @@ class DesktopTests(unittest.TestCase):
             "-theme", str(ROOT / ".build/config/rofi.rasi"), "-show", "window",
             "-matching", "fuzzy",
         ])
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is not installed")
+    def test_zsh_prompt_preserves_branch_and_status(self):
+        repo = self.temp / "prompt-demo"
+        repo.mkdir()
+        branch = "feature%F{red}"
+        subprocess.run(["git", "init", "-q", "-b", branch, repo], check=True)
+        result = subprocess.run(
+            ["zsh", "-fic", 'source "$1"; cd -- "$2"; vcs_info; print -rP -- "$PROMPT"; '
+             'false; print -rP -- "$PROMPT"', "--", ROOT / "theme/prompt.zsh", repo],
+            env=dict(os.environ, TERM="xterm-256color"), check=True, text=True, capture_output=True,
+        )
+        lines = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout).splitlines()
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(lines[0].endswith(f"prompt-demo  {branch}"))
+        self.assertEqual(lines[1], "❯ ")
+        self.assertEqual(lines[3], "1 ❯ ")
 
     def test_hdmi_extension_reuses_preferred_modes_and_caches_topology(self):
         env = self.stub("xrandr", '''if [ "$1" = --current ]; then
