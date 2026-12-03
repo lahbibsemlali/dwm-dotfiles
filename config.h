@@ -18,16 +18,18 @@ static const char *colors[][3] = {
 };
 
 static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
+#define SCRATCHTAG (1U << 9)
+static const unsigned int primarytags = (1U << 0) | (1U << 1);
 static const Rule rules[] = {
     /* class (or substring), instance, title, tag mask, floating, monitor */
-    { "Brave",          NULL, NULL, 1U << 1, 0, -1 },
-    { "brave-origin",   NULL, NULL, 1U << 1, 0, -1 },
+    { "Brave",          NULL, NULL, 1U << 1, 0, 0 },
+    { "brave-origin",   NULL, NULL, 1U << 1, 0, 0 },
     { "Pavucontrol",    NULL, NULL, 0,       1, -1 },
     { "pavucontrol",    NULL, NULL, 0,       1, -1 },
     { "Blueman",        NULL, NULL, 0,       1, -1 },
     { "copyq",          NULL, NULL, 0,       1, -1 },
     { "CopyQ",          NULL, NULL, 0,       1, -1 },
-    { "dwm-scratch",    NULL, NULL, 1U << 9, 1, -1 },
+    { "dwm-scratch",    NULL, NULL, SCRATCHTAG, 1, -1 },
 };
 
 static const Layout layouts[] = {
@@ -92,9 +94,9 @@ static const Key keys[] = {
     { MOD|ShiftMask, XK_f, fullscreen, {0} },
     { MOD|ShiftMask, XK_v, togglefloating, {0} },
     { MOD, XK_Tab, view, {0} },
-    { MOD, XK_s, togglescratch, {.ui = 1U << 9} },
-    { MOD, XK_grave, scratchterminal, {.ui = 1U << 9} },
-    { MOD|ShiftMask, XK_s, tag, {.ui = 1U << 9} },
+    { MOD, XK_s, togglescratch, {.ui = SCRATCHTAG} },
+    { MOD, XK_grave, scratchterminal, {.ui = SCRATCHTAG} },
+    { MOD|ShiftMask, XK_s, tag, {.ui = SCRATCHTAG} },
     { MOD, XK_j, focusstack, {.i = +1} },
     { MOD, XK_k, focusstack, {.i = -1} },
     { MOD, XK_l, focusstack, {.i = +1} },

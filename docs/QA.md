@@ -11,7 +11,7 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 | Check | Procedure |
 | --- | --- |
 | Offline build and dependencies | `./build`, `./preflight`, official package manifest checked against local pacman metadata |
-| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, palette contrast, native dwm tile geometry, and status-bar encoding |
+| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, palette contrast, native dwm tile geometry, status-bar encoding and workspace assignment with simulated monitor changes |
 | Config and syntax | `bash -n` for shell scripts, `rofi -rasi-validate .build/config/rofi.rasi`, and `desktop-file-validate` on the generated X11 session entry |
 | Private data | Staged text and filenames reviewed for credentials, personal paths, private evidence and personal assets before committing |
 
@@ -28,7 +28,7 @@ The enhanced desktop passed its first local `./verify-live` check. The correct b
 - [ ] Confirm Fn volume, microphone and brightness controls, tap-to-click, TrackPoint, and backlight.
 - [ ] Lock, suspend, wake, and unlock. Check a polkit prompt, headphone input/output, Wi-Fi and any Bluetooth peripherals you use.
 - [x] Verify extended HDMI at native resolution.
-- [ ] Unplug and reconnect HDMI, then test independent tags and window transfer. Dock and DisplayPort configurations require ARandR validation.
+- [ ] With the terminal on 1 and browser on 2, connect HDMI. The Dell should show workspace 3 if it is free. Press Super+3 from the laptop to focus the Dell. Unplug the display with a window on 3 and check that the window is available on workspace 3 on the laptop.
 - [ ] Test a representative project in Neovim and a terminal, browser and video meeting screen share, plus OBS if installed.
 - [ ] Reboot after the first successful login and verify the same session again.
 - [ ] Capture the public-safe views from the gallery guide.

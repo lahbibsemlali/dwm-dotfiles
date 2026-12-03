@@ -6,6 +6,7 @@ work=$(mktemp -d .build/build.XXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 cp -R -- vendor/dwm "$work/dwm-source"
 patch --batch --forward -d "$work/dwm-source" -p1 < patches/smart-gaps.patch
+patch --batch --forward -d "$work/dwm-source" -p1 < patches/external-workspace.patch
 python3 theme/render.py "$work/config"
 cp -- config.h wm-actions.h "$work/config/palette.h" "$work/dwm-source/"
 make -C "$work/dwm-source" X11INC=/usr/include X11LIB=/usr/lib

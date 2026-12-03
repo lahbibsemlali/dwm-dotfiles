@@ -1,4 +1,57 @@
 /* Included after dwm's internal declarations and the layouts in config.h. */
+static unsigned int
+freeworkspacetag(void)
+{
+    Monitor *m;
+    Client *c;
+    unsigned int bit;
+    unsigned int used = primarytags | SCRATCHTAG;
+
+    for (m = mons; m; m = m->next) {
+        used |= m->assignedtag | m->tagset[m->seltags];
+        for (c = m->clients; c; c = c->next)
+            used |= c->tags;
+    }
+    for (bit = 1; bit & TAGMASK; bit <<= 1)
+        if (!(used & bit))
+            return bit;
+    return 0;
+}
+
+static Monitor *
+workspaceowner(Monitor *current, unsigned int tagmask)
+{
+    Monitor *m;
+
+    if (!(tagmask & (TAGMASK & ~SCRATCHTAG)))
+        return current;
+    for (m = mons; m; m = m->next)
+        if (m->assignedtag & tagmask)
+            return m;
+    return current->assignedtag ? mons : current;
+}
+
+static unsigned int
+localtags(const Monitor *current)
+{
+    Monitor *m;
+    unsigned int assigned = 0;
+
+    if (current->assignedtag)
+        return current->assignedtag | SCRATCHTAG;
+    for (m = mons; m; m = m->next)
+        assigned |= m->assignedtag;
+    return TAGMASK & ~assigned;
+}
+
+static unsigned int
+bartags(const Monitor *m)
+{
+    if (m->assignedtag)
+        return m->assignedtag | (m->tagset[m->seltags] & SCRATCHTAG);
+    return localtags(m);
+}
+
 static void
 followtag(const Arg *arg)
 {

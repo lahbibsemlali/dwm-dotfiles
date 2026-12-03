@@ -10,7 +10,7 @@ The bundled [Signal wallpaper](assets/signal.png) is original to this project. A
 
 | Area | Components and behavior |
 | --- | --- |
-| Windows | dwm 6.8, a six-pixel gap between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, tags on each monitor |
+| Windows | dwm 6.8, a six-pixel gap between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, one numbered workspace set across displays |
 | Displays and input | Xorg, XRandR, libinput, ARandR, automatic HDMI extension for laptops with a compatible layout |
 | Panels and launcher | Native dwm bar with network link, volume, battery, and time. Click the status area for controls. Rofi for app search and menus. |
 | Terminal and apps | Kitty with a desktop theme layered on the user’s config, Firefox or the installed Brave Origin, Thunar, Adwaita dark for GTK, GTK styling for compatible Qt apps |
@@ -62,11 +62,13 @@ If an existing display manager already points to a user-owned X11 launcher, add 
 
 You can drag with **Super+left mouse**, resize with **Super+right mouse**, and click a tag to select it. The scratch terminal lives on tag 0 of the current monitor. Leave that tag empty until you open the scratch terminal if you want it to spawn automatically. On a multiple-layout profile, **Super+Shift+Space** toggles the input layout, with **Alt+Shift** also available.
 
+The primary screen keeps workspaces 1 and 2 for the terminal and browser. Each attached display takes one free workspace, starting with 3. Its bar shows the assigned number and displays tag 0 only when you open the scratch terminal there. **Super+number** focuses the screen that owns that workspace. On disconnect, windows return to the primary screen with their workspace numbers. A display connected when every workspace is in use falls back to dwm’s per-monitor tag controls.
+
 ## Customize and rebuild
 
 | Path | Purpose |
 | --- | --- |
-| `vendor/dwm/` and `patches/` | Upstream release and the local smart-gaps patch |
+| `vendor/dwm/` and `patches/` | Upstream release and local layout and workspace patches |
 | `config.h` and `wm-actions.h` | Layouts, rules, bindings, and window commands |
 | `theme/` | Shared palette, launcher, terminal, notifications and optional compositor |
 | `bin/` and `session` | Desktop controls, status bar, display hotplug and session startup |
@@ -88,7 +90,7 @@ DWM_WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 
 The launcher can read a local `~/.config/dwm/nvim-shortcuts.txt`. If it is absent and Neovim is installed, **Super+Alt+N** opens Neovim’s help index. Kitty applies the desktop theme after your user config when launched through the dwm terminal commands.
 
-When updating dwm, verify the new release against the upstream checksum, refresh `vendor/dwm` and the release record, test the patch against the new code, then build and use a local graphical login test before switching your daily session. [dwm upstream checksums](https://dl.suckless.org/dwm/sha256sums.txt)
+When updating dwm, verify the new release against the upstream checksum, refresh `vendor/dwm` and the release record, test the patches against the new code, then build and use a local graphical login test before switching your daily session. [dwm upstream checksums](https://dl.suckless.org/dwm/sha256sums.txt)
 
 ## Troubleshoot and roll back
 

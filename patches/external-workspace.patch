@@ -1,0 +1,151 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -121,6 +121,7 @@
+ 	unsigned int seltags;
+ 	unsigned int sellt;
+ 	unsigned int tagset[2];
++	unsigned int assignedtag;
+ 	int showbar;
+ 	int topbar;
+ 	Client *clients;
+@@ -307,7 +308,10 @@
+ 		XFree(ch.res_class);
+ 	if (ch.res_name)
+ 		XFree(ch.res_name);
+-	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
++	c->mon = workspaceowner(c->mon, c->tags);
++	c->tags &= localtags(c->mon);
++	if (!c->tags)
++		c->tags = c->mon->tagset[c->mon->seltags];
+ }
+ 
+ int
+@@ -417,7 +421,7 @@
+ void
+ buttonpress(XEvent *e)
+ {
+-	unsigned int i, x, click;
++	unsigned int i, x, click, shown;
+ 	Arg arg = {0};
+ 	Client *c;
+ 	Monitor *m;
+@@ -431,10 +435,14 @@
+ 		focus(NULL);
+ 	}
+ 	if (ev->window == selmon->barwin) {
+-		i = x = 0;
+-		do
++		shown = bartags(selmon);
++		for (i = x = 0; i < LENGTH(tags); i++) {
++			if (!(shown & (1U << i)))
++				continue;
+ 			x += TEXTW(tags[i]);
+-		while (ev->x >= x && ++i < LENGTH(tags));
++			if (ev->x < x)
++				break;
++		}
+ 		if (i < LENGTH(tags)) {
+ 			click = ClkTagBar;
+ 			arg.ui = 1 << i;
+@@ -635,7 +643,9 @@
+ 	Monitor *m;
+ 
+ 	m = ecalloc(1, sizeof(Monitor));
+-	m->tagset[0] = m->tagset[1] = 1;
++	if (mons)
++		m->assignedtag = freeworkspacetag();
++	m->tagset[0] = m->tagset[1] = m->assignedtag ? m->assignedtag : 1;
+ 	m->mfact = mfact;
+ 	m->nmaster = nmaster;
+ 	m->showbar = showbar;
+@@ -700,7 +710,7 @@
+ 	int x, w, tw = 0;
+ 	int boxs = drw->fonts->h / 9;
+ 	int boxw = drw->fonts->h / 6 + 2;
+-	unsigned int i, occ = 0, urg = 0;
++	unsigned int i, occ = 0, urg = 0, shown = bartags(m);
+ 	Client *c;
+ 
+ 	if (!m->showbar)
+@@ -720,6 +730,8 @@
+ 	}
+ 	x = 0;
+ 	for (i = 0; i < LENGTH(tags); i++) {
++		if (!(shown & (1U << i)))
++			continue;
+ 		w = TEXTW(tags[i]);
+ 		drw_setscheme(drw, scheme[m->tagset[m->seltags] & 1 << i ? SchemeSel : SchemeNorm]);
+ 		drw_text(drw, x, 0, w, bh, lrpad / 2, tags[i], urg & 1 << i);
+@@ -1669,11 +1681,20 @@
+ void
+ tag(const Arg *arg)
+ {
+-	if (selmon->sel && arg->ui & TAGMASK) {
+-		selmon->sel->tags = arg->ui & TAGMASK;
+-		focus(NULL);
+-		arrange(selmon);
+-	}
++	Client *c = selmon->sel;
++	Monitor *m;
++	unsigned int tagmask;
++
++	if (!c)
++		return;
++	m = workspaceowner(c->mon, arg->ui);
++	if (!(tagmask = arg->ui & localtags(m)))
++		return;
++	if (m != c->mon)
++		sendmon(c, m);
++	c->tags = tagmask;
++	focus(NULL);
++	arrange(m);
+ }
+ 
+ void
+@@ -1742,7 +1763,7 @@
+ 
+ 	if (!selmon->sel)
+ 		return;
+-	newtags = selmon->sel->tags ^ (arg->ui & TAGMASK);
++	newtags = selmon->sel->tags ^ (arg->ui & localtags(selmon));
+ 	if (newtags) {
+ 		selmon->sel->tags = newtags;
+ 		focus(NULL);
+@@ -1753,7 +1774,7 @@
+ void
+ toggleview(const Arg *arg)
+ {
+-	unsigned int newtagset = selmon->tagset[selmon->seltags] ^ (arg->ui & TAGMASK);
++	unsigned int newtagset = selmon->tagset[selmon->seltags] ^ (arg->ui & localtags(selmon));
+ 
+ 	if (newtagset) {
+ 		selmon->tagset[selmon->seltags] = newtagset;
+@@ -2053,13 +2074,22 @@
+ void
+ view(const Arg *arg)
+ {
+-	if ((arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
+-		return;
+-	selmon->seltags ^= 1; /* toggle sel tagset */
+-	if (arg->ui & TAGMASK)
+-		selmon->tagset[selmon->seltags] = arg->ui & TAGMASK;
++	Monitor *m = workspaceowner(selmon, arg->ui);
++	unsigned int tagmask = (arg->ui & TAGMASK ? arg->ui : m->tagset[m->seltags ^ 1])
++		& localtags(m);
++
++	if (!tagmask || (m == selmon && tagmask == m->tagset[m->seltags]))
++		return;
++	if (m != selmon) {
++		unfocus(selmon->sel, 0);
++		selmon = m;
++	}
++	if (tagmask != m->tagset[m->seltags]) {
++		m->seltags ^= 1;
++		m->tagset[m->seltags] = tagmask;
++	}
+ 	focus(NULL);
+-	arrange(selmon);
++	arrange(m);
+ }
+ 
+ Client *

@@ -125,6 +125,28 @@ fi
         self.assertTrue(status.isascii())
         self.assertIn(b"  |  VOL 65%  |  AC 91%  |  ", status)
 
+    def test_external_workspace_attachment(self):
+        source = self.temp / "dwm-source"
+        shutil.copytree(ROOT / "vendor/dwm", source)
+        for name in ("smart-gaps.patch", "external-workspace.patch"):
+            with (ROOT / "patches" / name).open() as patch:
+                subprocess.run(["patch", "-s", "-p1"], cwd=source, stdin=patch, check=True)
+        subprocess.run(["python3", ROOT / "theme/render.py", source], check=True)
+        for name in ("config.h", "wm-actions.h"):
+            shutil.copyfile(ROOT / name, source / name)
+        test = self.temp / "test-workspaces"
+        stubs = ["XineramaIsActive", "XineramaQueryScreens", "XQueryPointer",
+                 "XUnmapWindow", "XDestroyWindow"]
+        subprocess.run([
+            "cc", "-std=c99", "-Wno-deprecated-declarations", "-D_DEFAULT_SOURCE",
+            "-DXINERAMA", '-DVERSION="6.8"',
+            "-I", source, "-I/usr/include/freetype2", "-o", test,
+            ROOT / "tests/workspaces.c", source / "drw.c", source / "util.c",
+            *(f"-Wl,--wrap={stub}" for stub in stubs),
+            "-lX11", "-lXinerama", "-lfontconfig", "-lXft",
+        ], check=True)
+        subprocess.run([test], check=True)
+
     def stub(self, name, body):
         scripts = self.temp / "commands"
         scripts.mkdir(exist_ok=True)
