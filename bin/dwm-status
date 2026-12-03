@@ -51,7 +51,8 @@ while :; do
         fi
     fi
     printf -v clock '%(%a %d %b  %H:%M)T' -1
-    current="  $network  ·  $audio${charge:+  ·  $charge}  ·  $clock  "
+    # xsetroot writes WM_NAME as an X11 STRING property. Keep it ASCII.
+    current="  $network  |  $audio${charge:+  |  $charge}  |  $clock  "
     if [[ $previous != "$current" ]]; then
         xsetroot -name "$current" || exit 1
         previous=$current

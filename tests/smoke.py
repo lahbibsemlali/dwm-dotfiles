@@ -112,6 +112,19 @@ fi
         self.assertIn("--output HDMI-1 --auto --preferred --right-of eDP-1", args[0])
         self.assertIn("--output HDMI-2 --off", args[0])
 
+    def test_status_uses_ascii_for_x11_string(self):
+        self.stub("wpctl", 'printf "Volume: 0.65\\n"\n')
+        env = self.stub("xsetroot", 'printf "%s" "$2" > "$_TEST_LOG"\nexit 1\n')
+        battery = self.temp / "battery"
+        battery.mkdir()
+        (battery / "capacity").write_text("91\n")
+        (battery / "status").write_text("Charging\n")
+        env["DWM_BATTERY_SYSFS"] = str(battery)
+        self.run_command("bin/dwm-status", expect=1, env=env)
+        status = self.log.read_bytes()
+        self.assertTrue(status.isascii())
+        self.assertIn(b"  |  VOL 65%  |  AC 91%  |  ", status)
+
     def stub(self, name, body):
         scripts = self.temp / "commands"
         scripts.mkdir(exist_ok=True)
