@@ -1,14 +1,42 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <X11/Xlib.h>
+#include <X11/extensions/XInput2.h>
 #include <X11/extensions/Xrandr.h>
+
+static int
+watch_input(Display *display)
+{
+    int opcode, event_base, error_base;
+    int major = 2, minor = 0;
+    unsigned char bits[XIMaskLen(XI_HierarchyChanged)] = {0};
+    XIEventMask mask = {XIAllDevices, sizeof bits, bits};
+
+    if (!XQueryExtension(display, "XInputExtension", &opcode, &event_base, &error_base) ||
+        XIQueryVersion(display, &major, &minor) != Success || major < 2)
+        return -1;
+    XISetMask(bits, XI_HierarchyChanged);
+    if (XISelectEvents(display, DefaultRootWindow(display), &mask, 1) != Success)
+        return -1;
+    return opcode;
+}
+
+static void
+enable_tapping(void)
+{
+    if (system("xinput set-prop \"$DWM_TOUCHPAD\" 'libinput Tapping Enabled' 1") != 0)
+        fprintf(stderr, "dwm-display-watch: could not enable tap-to-click on %s\n",
+                getenv("DWM_TOUCHPAD"));
+}
 
 int
 main(void)
 {
     Display *display = XOpenDisplay(NULL);
+    const char *touchpad = getenv("DWM_TOUCHPAD");
     int event_base, error_base;
     int major, minor;
+    int input_opcode = -1;
     XEvent event;
 
     if (!display) {
@@ -24,7 +52,14 @@ main(void)
     }
 
     XRRSelectInput(display, DefaultRootWindow(display), RROutputChangeNotifyMask);
+    if (touchpad && *touchpad) {
+        input_opcode = watch_input(display);
+        if (input_opcode < 0)
+            fprintf(stderr, "dwm-display-watch: XInput2 device events are unavailable\n");
+    }
     XSync(display, False);
+    if (touchpad && *touchpad)
+        enable_tapping();
     (void)system("dwm-displays --hotplug");
 
     for (;;) {
@@ -34,6 +69,14 @@ main(void)
             while (XCheckTypedEvent(display, event_base + RRNotify, &event))
                 ;
             (void)system("dwm-displays --hotplug");
+        } else if (event.type == GenericEvent && event.xcookie.extension == input_opcode &&
+                   event.xcookie.evtype == XI_HierarchyChanged &&
+                   XGetEventData(display, &event.xcookie)) {
+            int flags = ((XIHierarchyEvent *)event.xcookie.data)->flags;
+
+            XFreeEventData(display, &event.xcookie);
+            if (flags & (XISlaveAdded | XIDeviceEnabled))
+                enable_tapping();
         }
     }
 }

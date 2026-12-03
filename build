@@ -12,7 +12,7 @@ python3 theme/render.py "$work/config"
 cp -- config.h wm-actions.h bar.h "$work/config/palette.h" "$work/dwm-source/"
 make -C "$work/dwm-source" X11INC=/usr/include X11LIB=/usr/lib
 cc -std=c11 -O2 -Wall -Wextra -Werror -o "$work/dwm-xkb" xkb.c -lX11
-cc -std=c11 -O2 -Wall -Wextra -Werror -o "$work/dwm-display-watch" display-watch.c -lXrandr -lX11
+cc -std=c11 -O2 -Wall -Wextra -Werror -o "$work/dwm-display-watch" display-watch.c -lXi -lXrandr -lX11
 install -m 755 -- "$work/dwm-source/dwm" "$work/dwm"
 
 mkdir -p -- .build/config

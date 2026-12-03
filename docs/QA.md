@@ -27,6 +27,7 @@ The enhanced desktop passed its first local `./verify-live` check. The correct b
 - [ ] Copy text, take a region capture and check both entries in Super+V. Press Escape to dismiss CopyQ.
 - [ ] Send a test alert with `notify-send "Desktop check" "Dunst is active"`. Open history with Super+Shift+N.
 - [ ] Confirm Fn volume, microphone and brightness controls, tap-to-click, TrackPoint, and backlight.
+- [ ] Check tap-to-click again after a suspend and resume that re-adds the touchpad in the Xorg log.
 - [ ] Lock, suspend, wake, and unlock. Check a polkit prompt, headphone input/output, Wi-Fi and any Bluetooth peripherals you use.
 - [x] Verify extended HDMI at native resolution.
 - [ ] With the terminal on 1 and browser on 2, connect HDMI. The Dell should show workspace 3 if it is free. Press Super+3 from the laptop to focus the Dell. Unplug the display with a window on 3 and check that the window is available on workspace 3 on the laptop.

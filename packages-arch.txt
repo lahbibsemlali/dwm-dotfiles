@@ -17,6 +17,7 @@ kitty
 libnotify
 libx11
 libxft
+libxi
 libxinerama
 libxrandr
 maim
