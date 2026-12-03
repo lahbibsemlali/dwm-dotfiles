@@ -123,20 +123,20 @@ fi
         self.run_command("bin/dwm-status", expect=1, env=env)
         status = self.log.read_bytes()
         self.assertTrue(status.isascii())
-        self.assertIn(b"  |  VOL 65%  |  AC 91%  |  ", status)
+        self.assertIn(b"|VOL 65%|AC 91%|", status)
 
-    def test_external_workspace_attachment(self):
+    def test_external_workspace_attachment_and_panel(self):
         source = self.temp / "dwm-source"
         shutil.copytree(ROOT / "vendor/dwm", source)
-        for name in ("smart-gaps.patch", "external-workspace.patch"):
+        for name in ("smart-gaps.patch", "external-workspace.patch", "native-panel.patch"):
             with (ROOT / "patches" / name).open() as patch:
                 subprocess.run(["patch", "-s", "-p1"], cwd=source, stdin=patch, check=True)
         subprocess.run(["python3", ROOT / "theme/render.py", source], check=True)
-        for name in ("config.h", "wm-actions.h"):
+        for name in ("config.h", "wm-actions.h", "bar.h"):
             shutil.copyfile(ROOT / name, source / name)
         test = self.temp / "test-workspaces"
         stubs = ["XineramaIsActive", "XineramaQueryScreens", "XQueryPointer",
-                 "XUnmapWindow", "XDestroyWindow"]
+                 "XUnmapWindow", "XDestroyWindow", "drw_fontset_getwidth"]
         subprocess.run([
             "cc", "-std=c99", "-Wno-deprecated-declarations", "-D_DEFAULT_SOURCE",
             "-DXINERAMA", '-DVERSION="6.8"',

@@ -6,6 +6,18 @@
 
 static int screens = 1;
 
+unsigned int
+__wrap_drw_fontset_getwidth(Drw *drawing, const char *label)
+{
+    unsigned int width = 0;
+
+    (void)drawing;
+    for (; *label; label++)
+        if (((unsigned char)*label & 0xc0) != 0x80)
+            width += 8;
+    return width;
+}
+
 Bool
 __wrap_XineramaIsActive(Display *display)
 {
@@ -51,6 +63,41 @@ __wrap_XDestroyWindow(Display *display, Window window)
     return 0;
 }
 
+static void
+checkpanel(Monitor *m, unsigned int tags, int expect_battery)
+{
+    BarItem items[BarCapacity];
+    unsigned int seen = 0;
+    int clock = 0, battery = 0, volume = 0, power = 0;
+    size_t count = layoutbar(m, items);
+
+    assert(count <= BarCapacity);
+    for (size_t i = 0; i < count; i++) {
+        BarItem *item = &items[i];
+        Arg arg;
+
+        assert(item->x >= 0 && item->x + item->width <= m->ww);
+        assert(barclick(m, item->x + item->width / 2, &arg) == item->click);
+        assert(arg.ui == item->tag);
+        for (size_t j = 0; j < i; j++)
+            assert(item->x >= items[j].x + items[j].width ||
+                   items[j].x >= item->x + item->width);
+        if (item->click == ClkTagBar)
+            seen |= arg.ui;
+        if (strcmp(item->label, "Thu 03 Dec  11:07") == 0) {
+            assert(item->x == (m->ww - item->width) / 2);
+            clock++;
+        }
+        if (item->click == ClkStatusText && strstr(item->label, "91%"))
+            battery++;
+        if (item->click == ClkPanelVolume && strstr(item->label, "65%"))
+            volume++;
+        if (item->click == ClkPanelPower)
+            power++;
+    }
+    assert(seen == tags && clock == 1 && battery == expect_battery && volume == 1 && power == 1);
+}
+
 int
 main(void)
 {
@@ -77,6 +124,12 @@ main(void)
     assert(workspaceowner(mons, 4U) == dell);
     assert(workspaceowner(dell, 1U) == mons && workspaceowner(dell, 2U) == mons);
     assert(workspaceowner(dell, SCRATCHTAG) == dell);
+    lrpad = 16;
+    strcpy(stext, "Wi-Fi|VOL 65%|AC 91%|Thu 03 Dec  11:07");
+    checkpanel(mons, TAGMASK & ~4U, 1);
+    checkpanel(dell, 4U, 1);
+    strcpy(stext, "LAN|VOL 65%||Thu 03 Dec  11:07");
+    checkpanel(dell, 4U, 0);
 
     external.mon = dell;
     dell->clients = dell->stack = &external;

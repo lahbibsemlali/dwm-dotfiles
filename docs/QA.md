@@ -11,7 +11,7 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 | Check | Procedure |
 | --- | --- |
 | Offline build and dependencies | `./build`, `./preflight`, official package manifest checked against local pacman metadata |
-| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, palette contrast, native dwm tile geometry, status-bar encoding and workspace assignment with simulated monitor changes |
+| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, palette contrast, native dwm tile geometry, status encoding, workspace assignment, and panel placement and click targets on simulated monitor geometries |
 | Config and syntax | `bash -n` for shell scripts, `rofi -rasi-validate .build/config/rofi.rasi`, and `desktop-file-validate` on the generated X11 session entry |
 | Private data | Staged text and filenames reviewed for credentials, personal paths, private evidence and personal assets before committing |
 
@@ -23,6 +23,7 @@ The enhanced desktop passed its first local `./verify-live` check. The correct b
 - [x] Open, hide and reopen the scratch terminal with Super+grave. Verified by the user in the enhanced session.
 - [x] Open desktop controls with Super+Alt+D. Verified by the user in the enhanced session.
 - [ ] Launch an app using Super+Space. Check application colors, labels, fonts, launcher focus and the interactive bar.
+- [ ] Check the centered clock and right-side pills on both displays. Click network, Bluetooth, volume, settings and power to verify their menus. Scroll on volume and confirm the output level changes.
 - [ ] Copy text, take a region capture and check both entries in Super+V. Press Escape to dismiss CopyQ.
 - [ ] Send a test alert with `notify-send "Desktop check" "Dunst is active"`. Open history with Super+Shift+N.
 - [ ] Confirm Fn volume, microphone and brightness controls, tap-to-click, TrackPoint, and backlight.

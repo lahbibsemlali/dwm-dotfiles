@@ -12,7 +12,7 @@ The bundled [Signal wallpaper](assets/signal.png) is original to this project. A
 | --- | --- |
 | Windows | dwm 6.8, a six-pixel gap between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, one numbered workspace set across displays |
 | Displays and input | Xorg, XRandR, libinput, ARandR, automatic HDMI extension for laptops with a compatible layout |
-| Panels and launcher | Native dwm bar with network link, volume, battery, and time. Click the status area for controls. Rofi for app search and menus. |
+| Panel and launcher | Native dwm bar with rounded workspace buttons, a centered clock, and network, Bluetooth, volume, battery, and session controls. Rofi for app search and menus. |
 | Terminal and apps | Kitty with a desktop theme layered on the user’s config, Firefox or the installed Brave Origin, Thunar, Adwaita dark for GTK, GTK styling for compatible Qt apps |
 | Clipboard and capture | CopyQ history for text and images within the session, maim region captures with xclip, optional OBS |
 | Notifications and locking | Dunst history and Do Not Disturb, XSecureLock with xss-lock and logind, KDE polkit authentication |
@@ -55,7 +55,7 @@ If an existing display manager already points to a user-owned X11 launcher, add 
 | Focus monitors or send a window to another monitor | Super+comma/slash, or add Shift |
 | Clipboard or emoji | Super+V or Super+period |
 | Screenshot or OBS | Print or Super+Print, Super+Shift+Print |
-| Desktop controls | Super+Alt+D or click the status text |
+| Desktop controls | Super+Alt+D or click the settings icon |
 | Notifications, night light, or wallpaper | Super+Shift+N, Super+Alt+L, Super+Shift+W |
 | Lock, session menu, or exit | Ctrl+Alt+L, Super+Shift+E, Super+Shift+Q |
 | Full shortcut list | Super+H |
@@ -64,12 +64,15 @@ You can drag with **Super+left mouse**, resize with **Super+right mouse**, and c
 
 The primary screen keeps workspaces 1 and 2 for the terminal and browser. Each attached display takes one free workspace, starting with 3. Its bar shows the assigned number and displays tag 0 only when you open the scratch terminal there. **Super+number** focuses the screen that owns that workspace. On disconnect, windows return to the primary screen with their workspace numbers. A display connected when every workspace is in use falls back to dwm’s per-monitor tag controls.
 
+The network, Bluetooth, volume, and power pills open their own menus. Scroll on the volume pill to adjust output and right-click it to toggle mute. The panel layout is inspired by the [dwm-titus Quickshell panel](https://github.com/ChrisTitusTech/dwm-titus/blob/main/config/quickshell/panel/DwmPanel.qml).
+
 ## Customize and rebuild
 
 | Path | Purpose |
 | --- | --- |
 | `vendor/dwm/` and `patches/` | Upstream release and local layout and workspace patches |
 | `config.h` and `wm-actions.h` | Layouts, rules, bindings, and window commands |
+| `bar.h` | Panel layout, drawing and click targets |
 | `theme/` | Shared palette, launcher, terminal, notifications and optional compositor |
 | `bin/` and `session` | Desktop controls, status bar, display hotplug and session startup |
 | `profiles/` | Opt-in hardware presets |

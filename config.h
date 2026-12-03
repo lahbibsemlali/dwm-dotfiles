@@ -15,6 +15,9 @@ static const char *fonts[] = { "Noto Sans:size=10", "JetBrainsMono Nerd Font:siz
 static const char *colors[][3] = {
     [SchemeNorm] = { DWM_FOREGROUND, DWM_BACKGROUND, DWM_BORDER },
     [SchemeSel]  = { DWM_ACCENT_INK, DWM_ACCENT, DWM_ACCENT },
+    [SchemePanel] = { DWM_FOREGROUND, DWM_SURFACE, DWM_BORDER },
+    [SchemePanelIdle] = { DWM_MUTED, DWM_BACKGROUND, DWM_BACKGROUND },
+    [SchemePanelUrgent] = { DWM_DANGER, DWM_SURFACE, DWM_DANGER },
 };
 
 static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
@@ -135,6 +138,13 @@ static const Button buttons[] = {
     { ClkLtSymbol, 0, Button3, setlayout, {.v = &layouts[2]} },
     { ClkWinTitle, 0, Button2, zoom, {0} },
     { ClkStatusText, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "status-menu", NULL }} },
+    { ClkPanelNetwork, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "network", NULL }} },
+    { ClkPanelBluetooth, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "bluetooth", NULL }} },
+    { ClkPanelVolume, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "audio", NULL }} },
+    { ClkPanelVolume, 0, Button3, spawn, {.v = (const char *[]){ "dwm-action", "mute", NULL }} },
+    { ClkPanelVolume, 0, Button4, spawn, {.v = (const char *[]){ "dwm-action", "volume-up", NULL }} },
+    { ClkPanelVolume, 0, Button5, spawn, {.v = (const char *[]){ "dwm-action", "volume-down", NULL }} },
+    { ClkPanelPower, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "power", NULL }} },
     { ClkClientWin, MOD, Button1, movemouse, {0} },
     { ClkClientWin, MOD, Button2, togglefloating, {0} },
     { ClkClientWin, MOD, Button3, resizemouse, {0} },
