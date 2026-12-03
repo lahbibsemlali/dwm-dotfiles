@@ -1,0 +1,8 @@
+/.build/
+/.local/
+/media/*.png
+/media/*.jpg
+/media/*.webp
+*.swp
+.env*
+__pycache__/

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=$(dirname -- "$(realpath -- "$0")")
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-desktop"
+mkdir -p -- "$state"
+log=$(mktemp "$state/session.XXXXXX")
+printf 'dwm session log: %s\n' "$log"
+exec >>"$log" 2>&1
+
+: "${DISPLAY:?X display is required}" "${XDG_RUNTIME_DIR:?Log in through Ly or a local TTY}"
+: "${XDG_SESSION_ID:?A logind session is required for locking}"
+if pgrep -u "$UID" -xi Hyprland >/dev/null; then
+    printf 'Log out of Hyprland before starting dwm.\n' >&2
+    exit 1
+fi
+"$root/preflight"
+exec 9>"$XDG_RUNTIME_DIR/dwm-desktop.lock"
+flock -n 9 || exit 1
+
+export DWM_DESKTOP="$root" DWM_SESSION_PID=$$
+export PATH="$root/bin:$root/.build:$PATH"
+export XDG_CURRENT_DESKTOP=dwm XDG_SESSION_DESKTOP=dwm XDG_SESSION_TYPE=x11
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+for settings in "$config_home/dwm/profile.sh" "$config_home/dwm/host.sh"; do
+    if [[ -r $settings ]]; then source "$settings"; fi
+done
+export DWM_TOUCHPAD DWM_BACKLIGHT_DEVICE DWM_BATTERY_SYSFS DWM_WALLPAPER_DIR DWM_PROJECTS_DIR DWM_BROWSER
+DWM_DPI=${DWM_DPI:-96}
+DWM_XKB_LAYOUT=${DWM_XKB_LAYOUT:-us}
+if [[ ! $DWM_DPI =~ ^[1-9][0-9]{1,2}$ ]]; then
+    printf 'Invalid DWM_DPI: %s\n' "$DWM_DPI" >&2
+    exit 2
+fi
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+export XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
+export QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=gtk3
+export GTK_THEME="${GTK_THEME:-Adwaita:dark}"
+unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE HYPRCURSOR_THEME HYPRCURSOR_SIZE
+unset MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT NIXOS_OZONE_WL GDK_BACKEND SDL_VIDEODRIVER
+session_dir=$(mktemp -d "$XDG_RUNTIME_DIR/dwm-desktop.XXXXXX")
+export DWM_DISPLAY_STATE="$session_dir/displays"
+export COPYQ_SESSION_NAME=dwm
+export COPYQ_SETTINGS_PATH="$session_dir/copyq"
+export COPYQ_ITEM_DATA_PATH="$session_dir/clipboard"
+export COPYQ_STATE_PATH="$session_dir/copyq-state"
+mkdir -p -- "$COPYQ_SETTINGS_PATH" "$COPYQ_ITEM_DATA_PATH" "$COPYQ_STATE_PATH"
+
+children=()
+activation=0
+portals=(xdg-desktop-portal.service xdg-desktop-portal-gtk.service)
+display_vars=(DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE
+              XCURSOR_THEME XCURSOR_SIZE QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME GTK_THEME)
+wayland_vars=(WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE HYPRCURSOR_THEME HYPRCURSOR_SIZE
+              MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT NIXOS_OZONE_WL GDK_BACKEND SDL_VIDEODRIVER)
+
+cleanup() {
+    trap - EXIT
+    if (( ${#children[@]} )); then
+        kill "${children[@]}" 2>/dev/null || :
+        wait "${children[@]}" 2>/dev/null || :
+    fi
+    if (( activation )); then
+        systemctl --user stop "${portals[@]}" || :
+        dbus-update-activation-environment \
+            DISPLAY= XAUTHORITY= XDG_CURRENT_DESKTOP= XDG_SESSION_DESKTOP= XDG_SESSION_TYPE= \
+            QT_QPA_PLATFORM= QT_QPA_PLATFORMTHEME= XCURSOR_THEME= XCURSOR_SIZE= GTK_THEME= || :
+        systemctl --user unset-environment "${display_vars[@]}" || :
+    fi
+    rm -rf -- "$session_dir"
+}
+start() {
+    "$@" 9>&- &
+    children+=("$!")
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+systemctl --user unset-environment "${wayland_vars[@]}" || exit 1
+activation=1
+dbus-update-activation-environment --systemd "${display_vars[@]}" \
+    WAYLAND_DISPLAY= HYPRLAND_INSTANCE_SIGNATURE= HYPRCURSOR_THEME= HYPRCURSOR_SIZE= \
+    MOZ_ENABLE_WAYLAND= ELECTRON_OZONE_PLATFORM_HINT= NIXOS_OZONE_WL= GDK_BACKEND= SDL_VIDEODRIVER=
+systemctl --user unset-environment "${wayland_vars[@]}"
+systemctl --user stop "${portals[@]}" dunst.service
+if ! xset q >/dev/null; then
+    printf 'Cannot initialize the X display.\n' >&2
+    exit 1
+fi
+{ printf 'Xft.dpi: %s\n' "$DWM_DPI"; cat -- "$root/Xresources"; } | xrdb -merge -nocpp
+xkb_options=(-option '')
+if [[ $DWM_XKB_LAYOUT == *,* ]]; then xkb_options+=(-option grp:alt_shift_toggle); fi
+setxkbmap -layout "$DWM_XKB_LAYOUT" "${xkb_options[@]}"
+if [[ -n ${DWM_TOUCHPAD-} ]] && ! xinput set-prop "$DWM_TOUCHPAD" 'libinput Tapping Enabled' 1; then
+    printf 'Could not enable tap-to-click on %s.\n' "$DWM_TOUCHPAD" >&2
+fi
+xset r rate 300 30
+xset s 300 0
+xset s blank
+xset +dpms && xset dpms 0 0 330 || printf 'Display DPMS is unavailable.\n'
+dwm-displays --hotplug || printf 'Could not configure the HDMI display layout.\n' >&2
+dwm-action wallpaper-restore
+
+start dwm-display-watch
+start dunst -config "$root/.build/config/dunstrc"
+start /usr/lib/polkit-kde-authentication-agent-1
+start copyq
+start xss-lock --session "$XDG_SESSION_ID" --transfer-sleep-lock -- dwm-action lock-screen
+if [[ ${DWM_COMPOSITOR:-0} == 1 ]]; then
+    if command -v picom >/dev/null; then
+        start picom --config "$root/theme/picom.conf"
+    else
+        printf 'DWM_COMPOSITOR=1 requires the optional picom package.\n' >&2
+    fi
+fi
+start dwm-status
+start "$root/.build/dwm"
+wm_pid=$!
+start dwm-action terminal
+wait "$wm_pid"

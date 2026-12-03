@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-desktop"
+mkdir -p -- "$state"
+report=$(mktemp "$state/evidence.XXXXXX")
+
+section() {
+    local label=$1
+    shift
+    printf '\n## %s\n' "$label"
+    "$@" 2>&1 || printf 'Command exit: %s\n' "$?"
+}
+
+{
+    date -Is
+    uname -sr
+    printf 'desktop=%s session_type=%s\n' "${XDG_CURRENT_DESKTOP-}" "${XDG_SESSION_TYPE-}"
+    if [[ ${XDG_SESSION_ID-} ]]; then
+        section Logind loginctl show-session "$XDG_SESSION_ID" -p Type -p Class -p Seat -p Active -p VTNr
+    fi
+    if [[ ${XDG_SESSION_TYPE-} == x11 ]]; then
+        section XRandR xrandr --current
+        section Xft-DPI sh -c "xrdb -query | awk '/^Xft.dpi:/ {print}'"
+        section GL glxinfo -B
+        section VA-API vainfo
+        section Keyboard setxkbmap -query
+        section Input xinput --list --short
+        section Idle-DPMS xset q
+        section X11-TCP-listeners ss -ltnH 'sport >= :6000 and sport <= :6063'
+        section Status xprop -root WM_NAME _NET_SUPPORTING_WM_CHECK
+        section Clipboard-data copyq info data
+        section Clipboard-state copyq info state
+    fi
+    section Desktop-processes ps -C dwm,Xorg,dunst,picom,xss-lock,copyq \
+        -o comm=,rss=,%cpu=
+    section Memory free -h
+    section Network nmcli -t -f STATE,CONNECTIVITY,WIFI general
+    section Bluetooth rfkill list bluetooth
+    section Audio wpctl status
+    section Power-services systemctl is-active tlp.service tlp-pd.service power-profiles-daemon.service thermald.service
+    section Services systemctl --user show -p Id,ActiveState \
+        pipewire.service pipewire-pulse.service pipewire-pulse.socket wireplumber.service \
+        xdg-desktop-portal.service xdg-desktop-portal-gtk.service
+    section Suspend-mode cat /sys/power/mem_sleep
+    for key in scaling_driver scaling_governor energy_performance_preference; do
+        path="/sys/devices/system/cpu/cpu0/cpufreq/$key"
+        if [[ -r $path ]]; then
+            printf 'CPU %s=%s\n' "$key" "$(<"$path")"
+        fi
+    done
+    for sensor in /sys/class/hwmon/hwmon*; do
+        [[ -r $sensor/name && -r $sensor/temp1_input ]] || continue
+        printf '%s temp1_mC=%s\n' "$(<"$sensor/name")" "$(<"$sensor/temp1_input")"
+    done
+    for battery in "${DWM_BATTERY_SYSFS:-/sys/class/power_supply}"/BAT* "${DWM_BATTERY_SYSFS:-}"; do
+        [[ -d $battery ]] || continue
+        for key in status capacity energy_full energy_full_design cycle_count charge_control_start_threshold charge_control_end_threshold; do
+            path="$battery/$key"
+            if [[ -r $path ]]; then
+                printf '%s %s=%s\n' "${battery##*/}" "$key" "$(<"$path")"
+            fi
+        done
+    done
+} > "$report" 2>&1
+printf 'Saved session evidence to %s\n' "$report"

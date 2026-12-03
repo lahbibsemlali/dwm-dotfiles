@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -u
+export LC_ALL=C
+battery=${DWM_BATTERY_SYSFS:-}
+if [[ -z $battery ]]; then
+    for supply in /sys/class/power_supply/BAT*; do
+        if [[ -r $supply/capacity ]]; then battery=$supply; break; fi
+    done
+fi
+backlight=
+if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then backlight="/sys/class/backlight/$DWM_BACKLIGHT_DEVICE"; fi
+previous=
+warned=0
+
+while :; do
+    network=Offline
+    for device in /sys/class/net/*; do
+        [[ -e $device/device && -r $device/operstate ]] || continue
+        read -r link < "$device/operstate" || continue
+        [[ $link == up ]] || continue
+        network=LAN
+        if [[ -d $device/wireless || -e $device/phy80211 ]]; then
+            network=Wi-Fi
+        fi
+        break
+    done
+    charge=
+    if [[ -n $battery && -r $battery/capacity && -r $battery/status ]] &&
+       read -r capacity < "$battery/capacity" && read -r status < "$battery/status"; then
+        charge="BAT $capacity%"
+        [[ $status == Discharging ]] || charge="AC $capacity%"
+        if [[ $status == Discharging ]] && (( capacity <= 15 )); then
+            if (( !warned )) && notify-send -u critical 'Battery low' "$capacity% remaining"; then
+                warned=1
+                if [[ -n $backlight && -r $backlight/brightness && -r $backlight/max_brightness ]] &&
+                   read -r level < "$backlight/brightness" && read -r maximum < "$backlight/max_brightness" &&
+                   (( level * 100 > maximum * 30 )); then
+                    brightnessctl --device="$DWM_BACKLIGHT_DEVICE" -q set 30%
+                fi
+            fi
+        else
+            warned=0
+        fi
+    fi
+    audio=Audio
+    if read -r _ volume mute < <(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); then
+        if [[ ${mute-} == '[MUTED]' ]]; then
+            audio=Mute
+        else
+            audio=$(awk -v level="$volume" 'BEGIN {printf "VOL %.0f%%", level * 100}')
+        fi
+    fi
+    printf -v clock '%(%a %d %b  %H:%M)T' -1
+    current="  $network  ·  $audio${charge:+  ·  $charge}  ·  $clock  "
+    if [[ $previous != "$current" ]]; then
+        xsetroot -name "$current" || exit 1
+        previous=$current
+    fi
+    sleep 5
+done

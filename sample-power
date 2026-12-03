@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+battery=${DWM_BATTERY_SYSFS:-}
+if [[ -z $battery ]]; then
+    for supply in /sys/class/power_supply/BAT*; do
+        if [[ -r $supply/power_now ]]; then battery=$supply; break; fi
+    done
+fi
+if [[ -z $battery || ! -r $battery/power_now || ! -r $battery/energy_now || ! -r $battery/status ]]; then
+    printf 'Battery telemetry is unavailable on this machine.\n' >&2
+    exit 1
+fi
+backlight=
+for display in /sys/class/backlight/"${DWM_BACKLIGHT_DEVICE:-}"*/brightness; do
+    if [[ -r $display ]]; then backlight=$display; break; fi
+done
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-desktop"
+duration=${1:-600}
+if [[ ! $duration =~ ^[1-9][0-9]{0,4}$ ]] || (( duration < 30 )); then
+    printf 'Provide a duration in seconds, at least 30.\n' >&2
+    exit 2
+fi
+if [[ $(<"$battery/status") != Discharging ]]; then
+    printf 'Unplug AC power before sampling.\n' >&2
+    exit 1
+fi
+mkdir -p -- "$state"
+report=$(mktemp "$state/power.XXXXXX")
+printf 'Recording %s seconds in %s\n' "$duration" "$report"
+printf '# desktop=%s type=%s started=%s\n' "${XDG_CURRENT_DESKTOP-}" "${XDG_SESSION_TYPE-}" "$(date -Is)" > "$report"
+printf 'elapsed_s,power_uW,energy_uWh,backlight\n' >> "$report"
+SECONDS=0
+while :; do
+    if [[ $(<"$battery/status") != Discharging ]]; then
+        printf 'Battery stopped discharging. Partial samples are in %s\n' "$report" >&2
+        exit 1
+    fi
+    brightness=
+    if [[ -n $backlight ]]; then brightness=$(<"$backlight"); fi
+    printf '%s,%s,%s,%s\n' "$SECONDS" "$(<"$battery/power_now")" "$(<"$battery/energy_now")" \
+        "$brightness" >> "$report"
+    (( SECONDS < duration )) || break
+    sleep 15
+done
+awk -F, 'NR==3 {start=$3} NR>=3 {sum+=$2; n++} END {
+    printf "Average instantaneous draw %.2f W across %d samples\n", sum/n/1000000, n;
+    printf "Draw estimated from energy change %.2f W\n", (start-$3)*3600/$1/1000000;
+}' "$report"

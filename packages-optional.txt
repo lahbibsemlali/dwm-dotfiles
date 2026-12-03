@@ -1,0 +1,9 @@
+# Optional official Arch packages
+gammastep
+imagemagick
+libva-utils
+ly
+mesa-utils
+neovim
+obs-studio
+picom

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(dirname -- "$(realpath -- "$0")")
+missing=0
+if [[ $# -gt 0 && ( $# -ne 1 || $1 != --no-portal ) ]]; then
+    printf 'Usage: %s [--no-portal]\n' "$0" >&2
+    exit 2
+fi
+for command in kitty thunar rofi copyq maim xclip xsecurelock xss-lock \
+               dunst dunstctl notify-send xset xsetroot setxkbmap xrdb xrandr arandr feh xprop xinput \
+               wpctl brightnessctl dbus-update-activation-environment fc-match \
+               xdg-user-dir rofimoji playerctl nmtui blueman-manager pavucontrol flock; do
+    if ! command -v "$command" >/dev/null; then
+        printf 'Missing command: %s\n' "$command" >&2
+        missing=1
+    fi
+done
+for executable in "$root/.build/dwm" "$root/.build/dwm-xkb" "$root/.build/dwm-display-watch" \
+                  "$root/bin/dwm-displays" /usr/lib/polkit-kde-authentication-agent-1; do
+    if [[ ! -x $executable ]]; then
+        printf 'Missing executable: %s\n' "$executable" >&2
+        missing=1
+    fi
+done
+for config in rofi.rasi dunstrc kitty.conf; do
+    if [[ ! -s $root/.build/config/$config ]]; then
+        printf 'Missing generated configuration: %s\n' "$config" >&2
+        missing=1
+    fi
+done
+if [[ ${1-} != --no-portal ]] && ! cmp -s "$root/dwm-portals.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/dwm-portals.conf"; then
+    printf 'Run %s/install --apply to deploy the desktop portal configuration.\n' "$root" >&2
+    missing=1
+fi
+exit "$missing"

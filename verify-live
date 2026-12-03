@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(dirname -- "$(realpath -- "$0")")
+
+if [[ ${DWM_DESKTOP-} != "$root" || ${XDG_SESSION_TYPE-} != x11 ]]; then
+    printf 'Log in to the deployed dwm session before running this check.\n' >&2
+    exit 1
+fi
+wm_window=$(xprop -root _NET_SUPPORTING_WM_CHECK)
+if [[ ! $wm_window =~ 0x[0-9a-f]+$ ]]; then
+    printf 'No EWMH window manager detected on %s.\n' "$DISPLAY" >&2
+    exit 1
+fi
+xprop -id "${BASH_REMATCH[0]}" _NET_WM_NAME
+found=0
+for pid in $(pgrep -u "$UID" -x dwm); do
+    if [[ $(readlink "/proc/$pid/exe") == "$root/.build/dwm" ]]; then found=1; fi
+done
+if (( ! found )); then
+    printf 'The running dwm is from a different build. Log out and back in.\n' >&2
+    exit 1
+fi
+xrandr --listactivemonitors
+xprop -root WM_NAME
+printf 'Dunst paused: %s\n' "$(dunstctl is-paused)"
+printf 'CopyQ item count: %s\n' "$(copyq size)"
+wpctl get-volume @DEFAULT_AUDIO_SINK@
+if command -v glxinfo >/dev/null; then glxinfo -B; fi
+"$root/capture"

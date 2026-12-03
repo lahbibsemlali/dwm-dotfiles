@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Deploy the desktop's user configuration with reversible links."""
+
+import argparse
+import fcntl
+import filecmp
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parent
+PROFILE = "thinkpad-x1c6"
+
+
+def exists(path):
+    return path.is_symlink() or path.exists()
+
+
+def as_link(path, source):
+    return path.is_symlink() and os.readlink(path) == str(source)
+
+
+def xdg_home(variable, default, home, override):
+    supplied = Path(os.environ.get(variable, ""))
+    return supplied if override is None and supplied.is_absolute() else home / default
+
+
+def safe_target(path, home):
+    if not path.parent.resolve().is_relative_to(home):
+        raise ValueError(f"Target must be inside the selected home: {path}")
+    if exists(path) and not (path.is_symlink() or path.is_file()):
+        raise ValueError(f"Target must be a file or a symlink: {path}")
+
+
+def put_link(target, source):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+        link = Path(stage) / "link"
+        link.symlink_to(source)
+        link.replace(target)
+
+
+def same_file(path, saved):
+    if saved.is_symlink():
+        return as_link(path, os.readlink(saved))
+    return path.is_file() and not path.is_symlink() and filecmp.cmp(path, saved, shallow=False)
+
+
+def restore(state, entries):
+    pending = []
+    for index, entry in enumerate(entries):
+        target = Path(entry["target"])
+        saved = state / str(index)
+        if not as_link(target, entry["source"]):
+            if (entry["had_file"] and same_file(target, saved)) or (
+                not entry["had_file"] and not exists(target)
+            ):
+                continue
+            raise ValueError(f"Rollback stopped because this path has changed: {target}")
+        if entry["had_file"] and not exists(saved):
+            raise ValueError(f"Backup is missing: {saved}")
+        pending.append((target, saved if entry["had_file"] else None))
+
+    for target, saved in reversed(pending):
+        if saved is None:
+            target.unlink()
+        else:
+            with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+                temporary = Path(stage) / "previous"
+                shutil.copy2(saved, temporary, follow_symlinks=False)
+                temporary.replace(target)
+
+
+def apply(plan, state):
+    if not plan:
+        print("Desktop links are already current.")
+        return
+
+    checkpoint = Path(tempfile.mkdtemp(prefix="install-", dir=state))
+    for index, entry in enumerate(plan):
+        if entry["had_file"]:
+            shutil.copy2(entry["target"], checkpoint / str(index), follow_symlinks=False)
+    (checkpoint / "links.json").write_text(json.dumps(plan, indent=2) + "\n")
+    print(f"Rollback checkpoint: {checkpoint}", flush=True)
+
+    applied = []
+    try:
+        for entry in plan:
+            put_link(Path(entry["target"]), Path(entry["source"]))
+            applied.append(entry)
+    except (OSError, KeyboardInterrupt):
+        restore(checkpoint, applied)
+        raise
+
+
+def desktop_entry(launcher):
+    raw = str(launcher)
+    if any(character in raw for character in "\r\n\t"):
+        raise ValueError("The launcher path contains unsupported control characters.")
+    command = raw.replace("%", "%%")
+    for char in '\\\"' + chr(96) + chr(36):
+        command = command.replace(char, "\\" + char)
+    command = command.replace("\\", "\\\\")
+    print(f"[Desktop Entry]\nName=dwm (X11)\nComment=Personal tiling desktop\n"
+          f"Exec=\"{command}\"\nType=Application")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--dry-run", action="store_true", help="preview changes, the default")
+    action.add_argument("--apply", action="store_true", help="deploy the planned links")
+    action.add_argument("--rollback", type=Path, metavar="CHECKPOINT")
+    action.add_argument("--desktop-entry", action="store_true", help="print an X11 login entry")
+    parser.add_argument("--profile", choices=[PROFILE])
+    parser.add_argument("--home", type=Path, help="use an isolated, existing home directory")
+    parser.add_argument("--legacy-session", type=Path, help="bridge an existing X11 launcher")
+    args = parser.parse_args()
+
+    home = (args.home or Path.home()).resolve(strict=True)
+    if not home.is_dir():
+        raise ValueError(f"Expected a home directory: {home}")
+    config = xdg_home("XDG_CONFIG_HOME", ".config", home, args.home)
+    state = xdg_home("XDG_STATE_HOME", ".local/state", home, args.home) / "dwm-dotfiles"
+    launcher = home / ".local/bin/dwm-session"
+
+    if args.desktop_entry:
+        desktop_entry(launcher)
+        return
+
+    if args.rollback:
+        checkpoint = args.rollback.resolve(strict=True)
+        if checkpoint.parent != state.resolve() or not checkpoint.name.startswith("install-"):
+            raise ValueError(f"Expected a checkpoint directly inside {state}")
+        entries = json.loads((checkpoint / "links.json").read_text())
+        for entry in entries:
+            safe_target(Path(entry["target"]), home)
+        with (state / "install.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            restore(checkpoint, entries)
+        print(f"Restored desktop configuration from {checkpoint}")
+        return
+
+    targets = {
+        launcher: ROOT / "session",
+        config / "xdg-desktop-portal/dwm-portals.conf": ROOT / "dwm-portals.conf",
+    }
+    if args.profile:
+        targets[config / "dwm/profile.sh"] = ROOT / "profiles" / (args.profile + ".sh")
+    if args.legacy_session:
+        legacy = args.legacy_session.absolute()
+        if legacy.resolve() == ROOT / "session" and not as_link(legacy, ROOT / "session"):
+            raise ValueError(f"Cannot replace the canonical session source: {legacy}")
+        if not legacy.is_file():
+            raise ValueError(f"Existing legacy launcher required: {legacy}")
+        targets[legacy] = ROOT / "session"
+
+    def plan_changes():
+        plan = []
+        for target, source in targets.items():
+            safe_target(target, home)
+            if not source.is_file():
+                raise ValueError(f"Missing repository file: {source}")
+            if as_link(target, source):
+                print(f"Keep {target}")
+                continue
+            had_file = exists(target)
+            print(f"{'Back up and link' if had_file else 'Link'} {target} -> {source}")
+            plan.append({"target": str(target), "source": str(source), "had_file": had_file})
+        return plan
+
+    if not args.apply:
+        plan_changes()
+        return
+
+    if not (ROOT / ".build/dwm").is_file():
+        raise ValueError("Run ./build before applying the desktop configuration.")
+    safe_target(state / "install.lock", home)
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "install.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        apply(plan_changes(), state)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except (OSError, ValueError, KeyboardInterrupt) as error:
+        sys.exit(f"dwm-dotfiles installer: {error}")

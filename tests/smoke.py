@@ -1,0 +1,140 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="dwm-test-")
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        self.home = self.temp / "test home"
+        self.home.mkdir()
+
+    def run_command(self, command, *args, expect=0, env=None):
+        result = subprocess.run(
+            [ROOT / command, *args], env=env, text=True, capture_output=True, check=False
+        )
+        self.assertEqual(result.returncode, expect, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def checkpoint(self):
+        return next((self.home / ".local/state/dwm-dotfiles").glob("install-*"))
+
+    def test_install_preview_idempotence_and_restore(self):
+        legacy = self.home / "old session"
+        legacy.write_text("old executable")
+        legacy.chmod(0o700)
+        portal = self.home / ".config/xdg-desktop-portal/dwm-portals.conf"
+        portal.parent.mkdir(parents=True)
+        portal.symlink_to("previous.conf")
+        launcher = self.home / ".local/bin/dwm-session"
+        profile = self.home / ".config/dwm/profile.sh"
+        options = ["--home", self.home, "--legacy-session", legacy, "--profile", "thinkpad-x1c6"]
+
+        self.assertIn("Back up and link", self.run_command("install", *options))
+        self.assertFalse((self.home / ".local").exists())
+        self.assertFalse(profile.exists())
+        self.run_command("install", "--apply", *options)
+        self.assertEqual(launcher.resolve(), ROOT / "session")
+        self.assertEqual(legacy.resolve(), ROOT / "session")
+        self.assertEqual(portal.resolve(), ROOT / "dwm-portals.conf")
+        self.assertEqual(profile.resolve(), ROOT / "profiles/thinkpad-x1c6.sh")
+        checkpoint = self.checkpoint()
+        self.assertEqual(checkpoint.stat().st_mode & 0o777, 0o700)
+        self.assertIn("already current", self.run_command("install", "--apply", *options))
+
+        for _ in range(2):
+            self.run_command("install", "--home", self.home, "--rollback", checkpoint)
+            self.assertFalse(launcher.is_symlink())
+            self.assertFalse(profile.is_symlink())
+            self.assertEqual(os.readlink(portal), "previous.conf")
+            self.assertEqual(legacy.read_text(), "old executable")
+            self.assertEqual(legacy.stat().st_mode & 0o777, 0o700)
+
+    def test_generic_install_preserves_changed_target(self):
+        self.run_command("install", "--apply", "--home", self.home)
+        self.assertFalse((self.home / ".config/dwm/profile.sh").exists())
+        launcher = self.home / ".local/bin/dwm-session"
+        launcher.unlink()
+        launcher.write_text("user change")
+        result = self.run_command(
+            "install", "--rollback", self.checkpoint(), "--home", self.home, expect=1
+        )
+        self.assertIn("this path has changed", result)
+        self.assertEqual(launcher.read_text(), "user change")
+        self.assertTrue((self.home / ".config/xdg-desktop-portal/dwm-portals.conf").is_symlink())
+
+    def test_install_refuses_dir_and_escaping_link(self):
+        launcher = self.home / ".local/bin/dwm-session"
+        launcher.mkdir(parents=True)
+        self.assertIn("must be a file", self.run_command("install", "--home", self.home, expect=1))
+        launcher.rmdir()
+        launcher.parent.rmdir()
+        launcher.parent.symlink_to(self.temp, target_is_directory=True)
+        self.assertIn("inside the selected home",
+                      self.run_command("install", "--home", self.home, expect=1))
+
+    def test_wallpaper_changes_and_handles_spaces(self):
+        photos = self.temp / "wallpapers"
+        photos.mkdir()
+        choices = [photos / "one space.png", photos / "two space.jpg"]
+        for path in choices:
+            path.touch()
+        env = self.stub("feh", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        env.update(DWM_WALLPAPER_DIR=str(photos), XDG_STATE_HOME=str(self.temp))
+        selected = []
+        for _ in range(3):
+            self.run_command("bin/dwm-action", "wallpaper", env=env)
+            selected.append(Path(self.log.read_text().splitlines()[-1]))
+        self.assertEqual(set(selected), set(choices))
+        self.assertEqual(selected[0], selected[2])
+
+    def test_hdmi_extension_reuses_preferred_modes_and_caches_topology(self):
+        env = self.stub("xrandr", '''if [ "$1" = --current ]; then
+    printf '%s\\n' 'eDP-1 connected primary 1920x1080' 'HDMI-1 connected 1920x1080' 'HDMI-2 disconnected'
+else
+    printf '%s\\n' "$*" >> "$_TEST_LOG"
+fi
+''')
+        env["DWM_DISPLAY_STATE"] = str(self.temp / "topology")
+        for _ in range(2):
+            self.run_command("bin/dwm-displays", "--hotplug", env=env)
+        args = self.log.read_text().splitlines()
+        self.assertEqual(len(args), 1)
+        self.assertIn("--output HDMI-1 --auto --preferred --right-of eDP-1", args[0])
+        self.assertIn("--output HDMI-2 --off", args[0])
+
+    def stub(self, name, body):
+        scripts = self.temp / "commands"
+        scripts.mkdir(exist_ok=True)
+        tool = scripts / name
+        tool.write_text("#!/bin/sh\n" + body)
+        tool.chmod(0o700)
+        self.log = self.temp / "command.log"
+        return dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
+                    DWM_DESKTOP=str(ROOT), _TEST_LOG=str(self.log))
+
+    def test_palette_contrast(self):
+        palette = json.loads((ROOT / "theme/palette.json").read_text())
+
+        def luminance(color):
+            channels = [int(color[offset:offset + 2], 16) / 255 for offset in (1, 3, 5)]
+            linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+            return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        for fg, bg in (("foreground", "background"), ("accent_ink", "accent"),
+                       ("muted", "surface"), ("danger", "background")):
+            dark, light = sorted(luminance(palette[key]) for key in (fg, bg))
+            with self.subTest(foreground=fg, background=bg):
+                self.assertGreaterEqual((light + 0.05) / (dark + 0.05), 4.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

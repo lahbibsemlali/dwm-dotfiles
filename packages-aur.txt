@@ -1,0 +1,1 @@
+# No AUR dependencies. Firefox is the default browser on a fresh install.

@@ -1,0 +1,42 @@
+[global]
+    enable_posix_regex = true
+    font = Noto Sans 10
+    width = (280, 360)
+    height = (0, 180)
+    origin = top-right
+    offset = (12, 36)
+    notification_limit = 4
+    padding = 12
+    horizontal_padding = 12
+    frame_width = 1
+    frame_color = "@border@"
+    separator_color = frame
+    progress_bar = true
+    progress_bar_height = 6
+    icon_theme = Adwaita
+    enable_recursive_icon_lookup = true
+    icon_position = left
+    browser = /usr/bin/xdg-open
+    dmenu = /usr/bin/rofi -dmenu -p Notifications
+
+[urgency_low]
+    timeout = 3
+    background = "@background@"
+    foreground = "@foreground@"
+
+[urgency_normal]
+    timeout = 5
+    background = "@background@"
+    foreground = "@foreground@"
+
+[urgency_critical]
+    timeout = 0
+    background = "@background@"
+    foreground = "@danger@"
+    frame_color = "@danger@"
+
+[volume_brightness]
+    appname = "^(volume|brightness)$"
+    highlight = "@accent@"
+    timeout = 1
+    format = "%s"

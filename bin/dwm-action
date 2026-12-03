@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=${DWM_DESKTOP:?Launch from the dwm session}
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-dotfiles"
+menu=(rofi -theme "$root/.build/config/rofi.rasi")
+
+terminal() {
+    local user_config="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
+    local -a layers=()
+    if [[ -r $user_config ]]; then layers+=(--config "$user_config"); fi
+    exec kitty "${layers[@]}" --config "$root/.build/config/kitty.conf" "$@"
+}
+
+open_browser() {
+    if [[ -n ${DWM_BROWSER-} ]]; then exec "$DWM_BROWSER"; fi
+    if command -v brave-origin >/dev/null; then exec brave-origin; fi
+    exec firefox
+}
+
+status_menu() {
+    local choice
+    choice=$(printf '%s\n' Audio Wi-Fi Bluetooth Displays Notifications 'Night light' 'System monitor' \
+        | "${menu[@]}" -dmenu -no-custom -p Desktop) || return 0
+    case "$choice" in
+        Audio) exec pavucontrol ;;
+        Wi-Fi) terminal --title Network nmtui ;;
+        Bluetooth) exec blueman-manager ;;
+        Displays) exec arandr ;;
+        Notifications) notification_menu ;;
+        'Night light') night_light ;;
+        'System monitor') terminal --title 'System monitor' top ;;
+    esac
+}
+
+notification_menu() {
+    local choice
+    choice=$(printf '%s\n' 'Show last notification' 'Toggle Do Not Disturb' \
+        | "${menu[@]}" -dmenu -no-custom -p Notifications) || return 0
+    case "$choice" in
+        'Show last notification') exec dunstctl history-pop ;;
+        'Toggle Do Not Disturb') exec dunstctl set-paused toggle ;;
+    esac
+}
+
+night_light() {
+    local choice
+    if ! command -v gammastep >/dev/null; then
+        exec notify-send 'Night light' 'Install the optional gammastep package.'
+    fi
+    choice=$(printf '%s\n' Warm Normal | "${menu[@]}" -dmenu -no-custom -p 'Night light') || return 0
+    case "$choice" in
+        Warm) exec gammastep -m randr -O 4200 ;;
+        Normal) exec gammastep -m randr -x ;;
+    esac
+}
+
+show_help() {
+    exec "${menu[@]}" -dmenu -no-custom -i -p "$1" < "$2"
+}
+
+audio() {
+    local device=@DEFAULT_AUDIO_SINK@ value label "id=9910"
+    case "$1" in
+        volume-up) wpctl set-volume -l 1 "$device" 5%+ ;;
+        volume-down) wpctl set-volume "$device" 5%- ;;
+        mute) wpctl set-mute "$device" toggle ;;
+        mic-mute)
+            device=@DEFAULT_AUDIO_SOURCE@
+            wpctl set-mute "$device" toggle
+            id=9912
+            ;;
+    esac
+    value=$(wpctl get-volume "$device")
+    if [[ $device == @DEFAULT_AUDIO_SOURCE@ ]]; then
+        label="Microphone on"
+        [[ $value != *'[MUTED]'* ]] || label="Microphone muted"
+    elif [[ $value == *'[MUTED]'* ]]; then
+        label="Audio muted"
+    else
+        label=$(awk '{printf "Volume %.0f%%", $2 * 100}' <<<"$value")
+    fi
+    notify-send -a volume -r "$id" "$label"
+}
+
+brightness() {
+    local change=+5% raw value
+    local -a device=(--class=backlight)
+    if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then device+=(--device="$DWM_BACKLIGHT_DEVICE"); fi
+    [[ $1 != brightness-down ]] || change=5%-
+    brightnessctl "${device[@]}" --min-value=1 set "$change" >/dev/null
+    raw=$(brightnessctl "${device[@]}" -m)
+    IFS=, read -r _ _ _ value _ <<<"$raw"
+    notify-send -a brightness -r 9911 -h "int:value:${value%\%}" "Brightness $value"
+}
+
+screenshot() (
+    pictures=$(xdg-user-dir PICTURES)
+    destination="${pictures:-$HOME/Pictures}/Screenshots"
+    mkdir -p -- "$destination"
+    temporary=$(mktemp --suffix=.png "$destination/.capture.XXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    if maim --select "$temporary" && [[ -s $temporary ]]; then
+        final="$destination/Screenshot-$(date +%Y%m%d-%H%M%S)-${temporary##*.capture.}"
+        mv -- "$temporary" "$final"
+        xclip -selection clipboard -t image/png -i "$final"
+        notify-send -- 'Screenshot saved and copied' "$final"
+    fi
+)
+
+wallpaper() {
+    local path=${1-} directory image last=
+    mkdir -p -- "$state"
+    exec 8>"$state/wallpaper.lock"
+    flock 8
+
+    if [[ -z $path ]]; then
+        local -a directories=("${DWM_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}")
+        local -a images=() choices=()
+        [[ -n ${DWM_WALLPAPER_DIR-} ]] || directories+=("$root/assets")
+        for directory in "${directories[@]}"; do
+            [[ -d $directory ]] || continue
+            directory=$(realpath -e -- "$directory") || continue
+            mapfile -d '' -t images < <(find "$directory" -type f \
+                \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) -print0)
+            if (( ${#images[@]} )); then break; fi
+        done
+        if (( ! ${#images[@]} )); then
+            notify-send -- 'No wallpaper images found' "${directories[0]}"
+            return
+        fi
+        if [[ -r $state/wallpaper ]]; then
+            IFS= read -r -d '' last < "$state/wallpaper" || :
+        fi
+        for image in "${images[@]}"; do
+            [[ $image == "$last" ]] || choices+=("$image")
+        done
+        if (( ! ${#choices[@]} )); then choices=("${images[@]}"); fi
+        path=${choices[RANDOM % ${#choices[@]}]}
+    fi
+    path=$(realpath -e -- "$path")
+    feh --no-fehbg --bg-fill -- "$path" 8>&-
+    printf '%s\0' "$path" > "$state/wallpaper"
+}
+
+restore_wallpaper() {
+    local path
+    if [[ -f $state/wallpaper ]] && IFS= read -r -d '' path < "$state/wallpaper" &&
+       [[ -r $path ]] && feh --no-fehbg --bg-fill -- "$path"; then
+        return
+    fi
+    feh --no-fehbg --bg-fill -- "$root/assets/signal.png" || xsetroot -solid '#151C27'
+}
+
+power_menu() {
+    local choice
+    choice=$(printf '%s\n' Lock Suspend 'Log out' | "${menu[@]}" -dmenu -no-custom -p Session) || return 0
+    case "$choice" in
+        Lock) loginctl lock-session "${XDG_SESSION_ID:?}" ;;
+        Suspend) systemctl suspend ;;
+        'Log out')
+            choice=$(printf '%s\n' 'Keep session open' 'Log out' | "${menu[@]}" -dmenu -no-custom -p 'Confirm') || return 0
+            [[ $choice != 'Log out' ]] || kill -TERM "$DWM_SESSION_PID"
+            ;;
+    esac
+}
+
+case "${1-}" in
+    terminal) terminal ;;
+    project-terminal) terminal --directory "${DWM_PROJECTS_DIR:-$HOME}" ;;
+    scratch-terminal)
+        terminal --class dwm-scratch --title Scratch \
+            --override remember_window_size=no --override initial_window_width=95c \
+            --override initial_window_height=24c
+        ;;
+    browser) open_browser ;;
+    files) exec thunar ;;
+    launcher) exec "${menu[@]}" -monitor "${2:-0}" -show drun ;;
+    clipboard)
+        # dwm has no system tray. Let CopyQ hide its main window on Escape.
+        exec copyq eval '
+            if (String(config("hide_main_window")) !== "true")
+                config("hide_main_window", true);
+            show();
+        '
+        ;;
+    emoji) exec rofimoji --selector rofi --clipboarder xclip --action copy ;;
+    layout) exec dwm-xkb toggle ;;
+    help) show_help 'dwm shortcuts' "$root/shortcuts.txt" ;;
+    nvim-help)
+        if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/dwm/nvim-shortcuts.txt ]]; then
+            show_help 'Neovim shortcuts' "${XDG_CONFIG_HOME:-$HOME/.config}/dwm/nvim-shortcuts.txt"
+        fi
+        terminal nvim '+help index'
+        ;;
+    network) terminal --title Network nmtui ;;
+    bluetooth) exec blueman-manager ;;
+    audio) exec pavucontrol ;;
+    displays) exec arandr ;;
+    status-menu) status_menu ;;
+    notifications) notification_menu ;;
+    night-light) night_light ;;
+    record)
+        if command -v obs >/dev/null; then exec obs; fi
+        exec notify-send 'Screen recording' 'Install the optional obs-studio package.'
+        ;;
+    screenshot) screenshot ;;
+    volume-up|volume-down|mute|mic-mute) audio "$1" ;;
+    brightness-up|brightness-down) brightness "$1" ;;
+    play) exec playerctl play-pause ;;
+    previous|next) exec playerctl "$1" ;;
+    wallpaper) wallpaper "${2-}" ;;
+    wallpaper-restore) restore_wallpaper ;;
+    power) power_menu ;;
+    lock) exec loginctl lock-session "${XDG_SESSION_ID:?}" ;;
+    lock-screen)
+        dwm-xkb us || :
+        exec xsecurelock
+        ;;
+    *) printf 'Unknown desktop action: %s\n' "${1-}" >&2; exit 2 ;;
+esac

@@ -1,0 +1,56 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -1687,29 +1687,35 @@
+ void
+ tile(Monitor *m)
+ {
+-	unsigned int i, n, h, mw, my, ty;
++	int i, n, masters, rows, gap, width, height, mw, sx, my, sy, h;
+ 	Client *c;
+ 
+ 	for (n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
+-	if (n == 0)
+-		return;
+-
+-	if (n > m->nmaster)
+-		mw = m->nmaster ? m->ww * m->mfact : 0;
+-	else
+-		mw = m->ww;
+-	for (i = my = ty = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
+-		if (i < m->nmaster) {
+-			h = (m->wh - my) / (MIN(n, m->nmaster) - i);
+-			resize(c, m->wx, m->wy + my, mw - (2*c->bw), h - (2*c->bw), 0);
+-			if (my + HEIGHT(c) < m->wh)
+-				my += HEIGHT(c);
++	if (!n)
++		return;
++
++	masters = MIN(n, m->nmaster);
++	rows = MAX(masters, n - masters);
++	gap = n > 1 && m->wh > (rows + 2) * (gappx + 2 * (int)borderpx)
++		&& m->ww > 6 * gappx ? gappx : 0;
++	width = m->ww - 2 * gap;
++	height = m->wh - 2 * gap;
++	mw = n == masters ? width : masters ? (int)((width - gap) * m->mfact) : 0;
++	sx = masters ? mw + gap : 0;
++
++	for (i = my = sy = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++) {
++		if (i < masters) {
++			h = (height - my - (masters - i - 1) * gap) / (masters - i);
++			resize(c, m->wx + gap, m->wy + gap + my,
++			       MAX(1, mw - 2 * c->bw), MAX(1, h - 2 * c->bw), 0);
++			my += HEIGHT(c) + gap;
+ 		} else {
+-			h = (m->wh - ty) / (n - i);
+-			resize(c, m->wx + mw, m->wy + ty, m->ww - mw - (2*c->bw), h - (2*c->bw), 0);
+-			if (ty + HEIGHT(c) < m->wh)
+-				ty += HEIGHT(c);
++			h = (height - sy - (n - i - 1) * gap) / (n - i);
++			resize(c, m->wx + gap + sx, m->wy + gap + sy,
++			       MAX(1, width - sx - 2 * c->bw), MAX(1, h - 2 * c->bw), 0);
++			sy += HEIGHT(c) + gap;
+ 		}
++	}
+ }
+ 
+ void

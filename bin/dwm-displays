@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+
+case "$*" in
+    '') state= ;;
+    --hotplug) state=${DWM_DISPLAY_STATE:?} ;;
+    *) printf 'Usage: %s\n' "${0##*/}" >&2; exit 2 ;;
+esac
+
+outputs=$(xrandr --current)
+laptop=
+other_output=0
+connected_hdmi=()
+disconnected_hdmi=()
+topology=()
+while read -r output connection _; do
+    case "$connection" in connected|disconnected) ;; *) continue ;; esac
+    topology+=("$output:$connection")
+    case "$output:$connection" in
+        eDP*:connected|LVDS*:connected) laptop=$output ;;
+        HDMI*:connected) connected_hdmi+=("$output") ;;
+        HDMI*:disconnected) disconnected_hdmi+=("$output") ;;
+        VIRTUAL*:*|*:disconnected) ;;
+        *) other_output=1 ;;
+    esac
+done <<<"$outputs"
+
+signature=$(printf '%s\n' "${topology[@]}" | sort)
+if [[ -n $state && -r $state && $(cat -- "$state") == "$signature" ]]; then
+    exit 0
+fi
+if [[ -z $laptop ]] || (( other_output )); then
+    if [[ -n $state ]]; then
+        printf '%s\n' "$signature" >"$state"
+        exit 0
+    fi
+    printf 'Use ARandR for this display combination.\n' >&2
+    exit 1
+fi
+
+args=(--output "$laptop" --auto --primary --pos 0x0)
+left=$laptop
+for output in "${connected_hdmi[@]}"; do
+    args+=(--output "$output" --auto --preferred --right-of "$left")
+    left=$output
+done
+for output in "${disconnected_hdmi[@]}"; do
+    args+=(--output "$output" --off)
+done
+xrandr "${args[@]}"
+if [[ -n $state ]]; then printf '%s\n' "$signature" >"$state"; fi

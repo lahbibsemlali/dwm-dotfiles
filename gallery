@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=$(dirname -- "$(realpath -- "$0")")
+case "${1-}" in
+    before|desktop|workspace|launcher|status|terminal|notification|scratch|files) ;;
+    *) printf 'Usage: %s {before|desktop|workspace|launcher|status|terminal|notification|scratch|files}\n' "${0##*/}" >&2; exit 2 ;;
+esac
+delay=${2:-4}
+if [[ ! $delay =~ ^([0-9]|[1-5][0-9]|60)$ ]]; then
+    printf 'Delay must be a number of seconds from 0 to 60.\n' >&2
+    exit 2
+fi
+: "${DISPLAY:?Run this command in your X11 desktop}"
+destination="$root/.local/gallery"
+mkdir -p -- "$destination"
+temporary=$(mktemp --suffix=.png "$destination/.capture.XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT
+printf 'Capturing in %s seconds. Keep this terminal and sensitive windows out of view.\n' "$delay"
+sleep "$delay"
+maim -u "$temporary"
+if [[ ! -s $temporary ]]; then
+    printf 'Capture returned an empty file.\n' >&2
+    exit 1
+fi
+output="$destination/$1-$(date +%Y%m%d-%H%M%S)-${temporary##*.capture.}"
+mv -- "$temporary" "$output"
+printf 'Private screenshot saved to %s\n' "$output"
