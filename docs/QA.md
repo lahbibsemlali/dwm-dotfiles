@@ -11,7 +11,7 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. The r
 | Check | Procedure |
 | --- | --- |
 | Offline build and dependencies | `./build`, `./preflight`, official package manifest checked against local pacman metadata |
-| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, and palette contrast |
+| Test fixture | `python3 tests/smoke.py -v` covers dry-run, legacy replacement, idempotence, rollback, conflict safety, wallpaper selection, HDMI command construction, palette contrast, and native dwm tile geometry |
 | Config and syntax | `bash -n` for shell scripts, `rofi -rasi-validate .build/config/rofi.rasi`, and `desktop-file-validate` on the generated X11 session entry |
 | Private data | Staged text and filenames reviewed for credentials, personal paths, private evidence and personal assets before committing |
 

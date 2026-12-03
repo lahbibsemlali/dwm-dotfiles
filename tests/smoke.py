@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -134,6 +135,55 @@ fi
             dark, light = sorted(luminance(palette[key]) for key in (fg, bg))
             with self.subTest(foreground=fg, background=bg):
                 self.assertGreaterEqual((light + 0.05) / (dark + 0.05), 4.5)
+
+    def test_smart_gap_geometry(self):
+        source = self.temp / "dwm.c"
+        shutil.copyfile(ROOT / "vendor/dwm/dwm.c", source)
+        with (ROOT / "patches/smart-gaps.patch").open() as patch:
+            subprocess.run(["patch", "-s", "-p1"], cwd=self.temp, stdin=patch, check=True)
+        tile = source.read_text().split("\nvoid\ntile(", 1)[1].split("\nvoid\n", 1)[0]
+        fixture = self.temp / "geometry.c"
+        fixture.write_text("""\
+#include <assert.h>
+#define MIN(a,b) ((a) < (b) ? (a) : (b))
+#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#define HEIGHT(c) ((c)->h + 2 * (c)->bw)
+static const unsigned int borderpx = 1;
+static const int gappx = 6;
+typedef struct Client {
+    int x, y, w, h, bw;
+    struct Client *next;
+} Client;
+typedef struct { int wx, wy, ww, wh, nmaster; float mfact; Client *clients; } Monitor;
+static Client *nexttiled(Client *client) { return client; }
+static void resize(Client *c, int x, int y, int w, int h, int unused) {
+    (void)unused;
+    c->x = x; c->y = y; c->w = w; c->h = h;
+}
+void tile(""" + tile + """
+int main(void) {
+    Client a = {.bw = 1}, b = {.bw = 1}, c = {.bw = 1};
+    Monitor m = {.wx = 1920, .wy = 25, .ww = 2560, .wh = 1415,
+                 .nmaster = 1, .mfact = 0.57f, .clients = &a};
+    tile(&m);
+    assert(a.x == m.wx && a.y == m.wy && a.w + 2 == m.ww && HEIGHT(&a) == m.wh);
+    a.next = &b;
+    b.next = &c;
+    tile(&m);
+    assert(a.x == m.wx + 6 && a.y == m.wy + 6);
+    assert(b.x == a.x + a.w + 2 + 6 && b.y == a.y);
+    assert(c.x == b.x && c.y == b.y + HEIGHT(&b) + 6);
+    assert(c.x + c.w + 2 + 6 == m.wx + m.ww);
+    assert(c.y + HEIGHT(&c) + 6 == m.wy + m.wh);
+    m.nmaster = 0;
+    tile(&m);
+    assert(a.x == b.x && b.x == c.x && a.w + 2 == m.ww - 12);
+}
+""")
+        test = self.temp / "test-geometry"
+        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                        "-o", test, fixture], check=True)
+        subprocess.run([test], check=True)
 
 
 if __name__ == "__main__":
