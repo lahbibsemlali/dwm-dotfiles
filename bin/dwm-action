@@ -12,6 +12,35 @@ terminal() {
     exec kitty "${layers[@]}" --config "$root/.build/config/kitty.conf" "$@"
 }
 
+project_terminal() {
+    local projects="${DWM_PROJECTS_DIR:-$HOME/Projects}" repo label selected
+    local -a repos=() labels=()
+
+    if [[ ! -d $projects ]]; then
+        exec notify-send -- 'Projects directory unavailable' "$projects"
+    fi
+    projects=$(realpath -e -- "$projects")
+    mapfile -d '' -t repos < <(
+        find "$projects" -maxdepth 3 -name .git \( -type d -o -type f \) -printf '%h\0' -prune |
+            sort -z
+    )
+    if (( ${#repos[@]} == 0 )); then
+        exec notify-send -- 'No Git projects found' "$projects"
+    fi
+    for repo in "${repos[@]}"; do
+        label=${repo#"$projects"/}
+        if [[ $repo == "$projects" ]]; then label=${repo##*/}; fi
+        labels+=("${label//$'\n'/ }")
+    done
+    selected=$(printf '%s\n' "${labels[@]}" |
+        "${menu[@]}" -dmenu -i -matching fuzzy -no-custom -format i -p Projects) || return 0
+    if [[ ! $selected =~ ^(0|[1-9][0-9]*)$ ]] || (( selected >= ${#repos[@]} )); then
+        printf 'Project picker returned an invalid selection.\n' >&2
+        return 1
+    fi
+    terminal --directory "${repos[selected]}"
+}
+
 open_browser() {
     if [[ -n ${DWM_BROWSER-} ]]; then exec "$DWM_BROWSER"; fi
     if command -v brave-origin >/dev/null; then exec brave-origin; fi
@@ -167,7 +196,7 @@ power_menu() {
 
 case "${1-}" in
     terminal) terminal ;;
-    project-terminal) terminal --directory "${DWM_PROJECTS_DIR:-$HOME}" ;;
+    project-terminal) project_terminal ;;
     scratch-terminal)
         terminal --class dwm-scratch --title Scratch \
             --override remember_window_size=no --override initial_window_width=95c \

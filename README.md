@@ -45,7 +45,7 @@ If an existing display manager already points to a user-owned X11 launcher, add 
 
 | Action | Keys |
 | --- | --- |
-| Launch apps, terminal, or project terminal | Super+Space, Super+Enter, Super+Alt+Enter |
+| Launch apps, open a terminal, or pick a Git project | Super+Space, Super+Enter, Super+Alt+Enter |
 | Open browser or files | Super+B or Super+E |
 | Toggle the scratch terminal | Super+grave (the key usually left of 1) |
 | Open the shared scratch tag or send a window there | Super+S or Super+Shift+S |
@@ -92,6 +92,8 @@ DWM_WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 ```
 
 The launcher can read a local `~/.config/dwm/nvim-shortcuts.txt`. If it is absent and Neovim is installed, **Super+Alt+N** opens Neovim’s help index. Kitty applies the desktop theme after your user config when launched through the dwm terminal commands.
+
+The project picker lists Git repositories and worktrees under `DWM_PROJECTS_DIR`, including projects inside one level of organization folders. It defaults to `~/Projects`. Type part of a project name and press **Enter** to open Kitty in that project. Press **Esc** to dismiss the picker.
 
 When updating dwm, verify the new release against the upstream checksum, refresh `vendor/dwm` and the release record, test the patches against the new code, then build and use a local graphical login test before switching your daily session. [dwm upstream checksums](https://dl.suckless.org/dwm/sha256sums.txt)
 

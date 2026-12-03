@@ -97,6 +97,31 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(set(selected), set(choices))
         self.assertEqual(selected[0], selected[2])
 
+    def test_project_picker_opens_selected_worktree(self):
+        projects = self.temp / "projects"
+        direct = projects / "example"
+        worktree = projects / "group" / "example worktree"
+        (direct / ".git").mkdir(parents=True)
+        worktree.mkdir(parents=True)
+        (worktree / ".git").write_text(f"gitdir: {direct / '.git'}\n")
+        (projects / "notes").mkdir()
+
+        self.stub("rofi", 'cat > "$_TEST_MENU"\nprintf "1\\n"\n')
+        env = self.stub("kitty", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        menu = self.temp / "menu"
+        env.update(DWM_PROJECTS_DIR=str(projects), _TEST_MENU=str(menu))
+        self.run_command("bin/dwm-action", "project-terminal", env=env)
+        self.assertEqual(menu.read_text().splitlines(), ["example", "group/example worktree"])
+        self.assertEqual(self.log.read_text().splitlines()[-2:], ["--directory", str(worktree)])
+
+    def test_project_picker_escape_keeps_terminal_closed(self):
+        projects = self.temp / "projects"
+        (projects / "example" / ".git").mkdir(parents=True)
+        self.stub("rofi", "cat >/dev/null\nexit 1\n")
+        env = self.stub("kitty", "exit 99\n")
+        env["DWM_PROJECTS_DIR"] = str(projects)
+        self.run_command("bin/dwm-action", "project-terminal", env=env)
+
     def test_hdmi_extension_reuses_preferred_modes_and_caches_topology(self):
         env = self.stub("xrandr", '''if [ "$1" = --current ]; then
     printf '%s\\n' 'eDP-1 connected primary 1920x1080' 'HDMI-1 connected 1920x1080' 'HDMI-2 disconnected'
