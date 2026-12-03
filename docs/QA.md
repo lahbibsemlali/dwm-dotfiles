@@ -20,7 +20,8 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 The enhanced desktop passed its first local `./verify-live` check. The correct binary ran in an active X11 session. The built-in panel ran at 1920×1080 at 60.01 Hz, with the HDMI display extended to the right at 2560×1440 at 59.95 Hz. Intel UHD Graphics 620 showed direct rendering and Mesa acceleration. Dunst and CopyQ responded, and PipeWire reported the default playback volume. The status property exposed a separator encoding issue that was fixed and tested with a simulated X11 status writer. The live check after that change is pending. Evidence remains under the user’s XDG state directory.
 
 - [ ] Switch layouts and tags. Open two or more tiled terminals, move focus, reorder windows, and verify fullscreen and floating behavior.
-- [ ] Open the scratch terminal with Super+grave, toggle away, then return. Verify the same shell is still open.
+- [x] Open, hide and reopen the scratch terminal with Super+grave. Verified by the user in the enhanced session.
+- [x] Open desktop controls with Super+Alt+D. Verified by the user in the enhanced session.
 - [ ] Launch an app using Super+Space. Check application colors, labels, fonts, launcher focus and the interactive bar.
 - [ ] Copy text, take a region capture and check both entries in Super+V. Press Escape to dismiss CopyQ.
 - [ ] Send a test alert with `notify-send "Desktop check" "Dunst is active"`. Open history with Super+Shift+N.
