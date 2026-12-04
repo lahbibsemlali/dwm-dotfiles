@@ -145,14 +145,17 @@ class DesktopTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", branch, repo], check=True)
         result = subprocess.run(
             ["zsh", "-fic", 'source "$1"; cd -- "$2"; vcs_info; print -rP -- "$PROMPT"; '
-             'false; print -rP -- "$PROMPT"', "--", ROOT / "theme/prompt.zsh", repo],
+             'false; print -rP -- "$PROMPT"; cd ..; vcs_info; print -rP -- "$PROMPT"',
+             "--", ROOT / "theme/prompt.zsh", repo],
             env=dict(os.environ, TERM="xterm-256color"), check=True, text=True, capture_output=True,
         )
         lines = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout).splitlines()
-        self.assertEqual(len(lines), 4)
-        self.assertTrue(lines[0].endswith(f"prompt-demo  {branch}"))
-        self.assertEqual(lines[1], "❯ ")
-        self.assertEqual(lines[3], "1 ❯ ")
+        self.assertEqual(len(lines), 6)
+        self.assertTrue(lines[0].endswith(f"prompt-demo    {branch} "))
+        self.assertEqual(lines[1], "╰─❯ ")
+        self.assertEqual(lines[3], "╰─ 1 ❯ ")
+        self.assertTrue(lines[4].endswith(" "))
+        self.assertNotIn("", lines[4])
 
     def test_hdmi_extension_reuses_preferred_modes_and_caches_topology(self):
         env = self.stub("xrandr", '''if [ "$1" = --current ]; then

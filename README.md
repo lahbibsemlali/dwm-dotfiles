@@ -96,7 +96,7 @@ DWM_WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 
 The launcher can read a local `~/.config/dwm/nvim-shortcuts.txt`. If it is absent and Neovim is installed, **Super+Alt+N** opens Neovim’s help index. Kitty applies the desktop theme after your user config when launched through the dwm terminal commands.
 
-The installer links the terminal theme and two-line zsh prompt under your XDG config directory’s `dwm/` folder. To use the theme when starting Kitty directly, add `globinclude ../dwm/kitty.conf` at the end of your Kitty config. To use the prompt in zsh, source `${XDG_CONFIG_HOME:-$HOME/.config}/dwm/prompt.zsh` from your interactive startup file after your other prompt settings. The first line shows your working directory and Git branch. A failed command puts its exit code beside the prompt.
+The installer links the terminal theme and two-line zsh prompt under your XDG config directory’s `dwm/` folder. To use the theme when starting Kitty directly, add `globinclude ../dwm/kitty.conf` at the end of your Kitty config. To use the prompt in zsh, source `${XDG_CONFIG_HOME:-$HOME/.config}/dwm/prompt.zsh` from your interactive startup file after your other prompt settings. The first line uses Nerd Font segments for the current folder and Git branch. The command line starts with a violet marker that shows the exit code in red when a command fails.
 
 The project picker lists Git repositories and worktrees under `DWM_PROJECTS_DIR`, including projects inside one level of organization folders. It defaults to `~/Projects`. Type part of a project name and press **Enter** to open Kitty in that project. Press **Esc** to dismiss the picker.
 
