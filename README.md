@@ -82,7 +82,7 @@ The network, Bluetooth, volume, and power pills open their own menus. Scroll on 
 | `install` and `packages-*.txt` | User deployment and package manifests |
 | `docs/`, `tests/`, and `media/` | Design decisions, validation and gallery |
 
-Change colors in `theme/palette.json`. The build renders Rofi, Dunst, Kitty and dwm from those tokens. Edit `config.h` and keep `shortcuts.txt` in sync. Run `./build` and `python3 tests/smoke.py` before logging out and back in. Keep your Neovim, shell, Git, Docker, and language toolchain settings in their current locations.
+Change dwm, Rofi and Dunst colors in `theme/palette.json`. Kitty uses a Tokyo Night palette in `theme/kitty.conf`. Edit `config.h` and keep `shortcuts.txt` in sync. Run `./build` and `python3 tests/smoke.py` before logging out and back in. Keep your Neovim, shell, Git, Docker, and language toolchain settings in their current locations. [Tokyo Night for Kitty](https://github.com/folke/tokyonight.nvim/blob/main/extras/kitty/tokyonight_night.conf)
 
 Put overrides in `~/.config/dwm/host.sh` under the active XDG config directory. This local file is loaded after the profile and stays outside the repo.
 
