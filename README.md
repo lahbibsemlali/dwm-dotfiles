@@ -12,7 +12,7 @@ The bundled [Signal wallpaper](assets/signal.png) is original to this project. A
 | --- | --- |
 | Windows | dwm 6.8, a six-pixel gap between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, one numbered workspace set across displays |
 | Displays and input | Xorg, XRandR, libinput, ARandR, automatic HDMI extension for laptops with a compatible layout |
-| Panel and launcher | Native dwm bar with rounded workspace buttons, a centered clock, and network, Bluetooth, volume, battery, and session controls. Rofi for app search and menus. |
+| Panel and launcher | Native Tokyo Night bar with grouped workspaces, a centered clock, and network, Bluetooth, volume, battery, and session controls. Rofi for app search and menus. |
 | Terminal and apps | Kitty with a desktop theme layered on the user’s config, Firefox or the installed Brave Origin, Thunar, Adwaita dark for GTK, GTK styling for compatible Qt apps |
 | Clipboard and capture | CopyQ history for text and images within the session, maim region captures with xclip, optional OBS |
 | Notifications and locking | Dunst history and Do Not Disturb, XSecureLock with xss-lock and logind, KDE polkit authentication |
@@ -82,7 +82,7 @@ The network, Bluetooth, volume, and power pills open their own menus. Scroll on 
 | `install` and `packages-*.txt` | User deployment and package manifests |
 | `docs/`, `tests/`, and `media/` | Design decisions, validation and gallery |
 
-Change dwm, Rofi and Dunst colors in `theme/palette.json`. Kitty uses a Tokyo Night palette in `theme/kitty.conf`. Edit `config.h` and keep `shortcuts.txt` in sync. Run `./build` and `python3 tests/smoke.py` before logging out and back in. Keep your Neovim, shell, Git, Docker, and language toolchain settings in their current locations. [Tokyo Night for Kitty](https://github.com/folke/tokyonight.nvim/blob/main/extras/kitty/tokyonight_night.conf)
+Change dwm window border, Rofi and Dunst colors in `theme/palette.json`. The bar’s Tokyo Night colors are in `config.h`, with Kitty’s palette in `theme/kitty.conf`. Edit `config.h` and keep `shortcuts.txt` in sync. Run `./build` and `python3 tests/smoke.py` before logging out and back in. [Tokyo Night for Kitty](https://github.com/folke/tokyonight.nvim/blob/main/extras/kitty/tokyonight_night.conf)
 
 Put overrides in `~/.config/dwm/host.sh` under the active XDG config directory. This local file is loaded after the profile and stays outside the repo.
 

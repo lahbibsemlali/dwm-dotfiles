@@ -91,16 +91,19 @@ checkpanel(Monitor *m, unsigned int tags, int expect_battery)
                    items[j].x >= item->x + item->width);
         if (item->click == ClkTagBar)
             seen |= arg.ui;
-        if (strcmp(item->label, "Thu 03 Dec  11:07") == 0) {
+        if (strcmp(item->label, "󰥔  Thu 03 Dec  11:07") == 0) {
             assert(item->x == (m->ww - item->width) / 2);
+            assert(item->colors == SchemeBarClock && item->group == BarSingle);
             clock++;
         }
         if (item->click == ClkStatusText && strstr(item->label, "91%"))
             battery++;
         if (item->click == ClkPanelVolume && strstr(item->label, "65%"))
             volume++;
-        if (item->click == ClkPanelPower)
+        if (item->click == ClkPanelPower) {
+            assert(item->group == BarControls);
             power++;
+        }
     }
     assert(seen == tags && clock == 1 && battery == expect_battery && volume == 1 && power == 1);
 }

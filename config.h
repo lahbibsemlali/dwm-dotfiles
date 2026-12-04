@@ -15,9 +15,12 @@ static const char *fonts[] = { "Noto Sans:size=10", "JetBrainsMono Nerd Font:siz
 static const char *colors[][3] = {
     [SchemeNorm] = { DWM_FOREGROUND, DWM_BACKGROUND, DWM_BORDER },
     [SchemeSel]  = { DWM_ACCENT_INK, DWM_ACCENT, DWM_ACCENT },
-    [SchemePanel] = { DWM_FOREGROUND, DWM_SURFACE, DWM_BORDER },
-    [SchemePanelIdle] = { DWM_MUTED, DWM_BACKGROUND, DWM_BACKGROUND },
-    [SchemePanelUrgent] = { DWM_DANGER, DWM_SURFACE, DWM_DANGER },
+    [SchemeBar] = { "#a9b1d6", "#1a1b26", "#292e42" },
+    [SchemePanel] = { "#c0caf5", "#24283b", "#24283b" },
+    [SchemePanelIdle] = { "#a9b1d6", "#24283b", "#24283b" },
+    [SchemePanelUrgent] = { "#ff899d", "#3b2639", "#3b2639" },
+    [SchemeBarActive] = { "#15161e", "#7aa2f7", "#7aa2f7" },
+    [SchemeBarClock] = { "#bb9af7", "#24283b", "#24283b" },
 };
 
 static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
