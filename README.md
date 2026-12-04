@@ -10,7 +10,7 @@ The bundled [Signal wallpaper](assets/signal.png) is original to this project. A
 
 | Area | Components and behavior |
 | --- | --- |
-| Windows | dwm 6.8, a six-pixel gap between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, one numbered workspace set across displays |
+| Windows | dwm 6.8, six-pixel gaps around and between tiled windows, tile/float/monocle layouts, fullscreen, a scratch terminal, one numbered workspace set across displays |
 | Displays and input | Xorg, XRandR, libinput, ARandR, automatic HDMI extension for laptops with a compatible layout |
 | Panel and launcher | Native Tokyo Night bar with grouped workspaces, a centered clock, and network, Bluetooth, volume, battery, and session controls. Matching Rofi menus for apps, windows and projects. |
 | Terminal and apps | Kitty with a desktop theme layered on the user’s config, Firefox or the installed Brave Origin, Thunar, Adwaita dark for GTK, GTK styling for compatible Qt apps |

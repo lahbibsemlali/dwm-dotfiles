@@ -27,7 +27,7 @@
 +
 +	masters = MIN(n, m->nmaster);
 +	rows = MAX(masters, n - masters);
-+	gap = n > 1 && m->wh > (rows + 2) * (gappx + 2 * (int)borderpx)
++	gap = m->wh > (rows + 2) * (gappx + 2 * (int)borderpx)
 +		&& m->ww > 6 * gappx ? gappx : 0;
 +	width = m->ww - 2 * gap;
 +	height = m->wh - 2 * gap;

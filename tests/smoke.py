@@ -271,7 +271,8 @@ int main(void) {
     Monitor m = {.wx = 1920, .wy = 25, .ww = 2560, .wh = 1415,
                  .nmaster = 1, .mfact = 0.57f, .clients = &a};
     tile(&m);
-    assert(a.x == m.wx && a.y == m.wy && a.w + 2 == m.ww && HEIGHT(&a) == m.wh);
+    assert(a.x == m.wx + gappx && a.y == m.wy + gappx);
+    assert(a.w + 2 * a.bw == m.ww - 2 * gappx && HEIGHT(&a) == m.wh - 2 * gappx);
     a.next = &b;
     b.next = &c;
     tile(&m);
