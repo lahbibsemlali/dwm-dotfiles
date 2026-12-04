@@ -3,26 +3,62 @@ configuration {
     show-icons: true;
     icon-theme: "Adwaita";
     drun-display-format: "{name}";
+    display-drun: "Apps";
+    display-window: "Windows";
 }
 
 * {
     background-color: transparent;
-    text-color: @foreground@;
+    text-color: @popup_foreground@;
 }
 
 window {
-    width: 540px;
-    background-color: @background@;
+    width: 570px;
+    transparency: "screenshot";
+    background-color: @popup_background@;
     border: 1px;
-    border-color: @border@;
-    padding: 12px;
+    border-color: @popup_border@;
+    border-radius: 16px;
+    padding: 14px;
 }
 
-mainbox { children: [inputbar, listview]; spacing: 8px; }
-inputbar { children: [prompt, entry]; spacing: 8px; padding: 8px; background-color: @surface@; }
-prompt { text-color: @accent@; }
-listview { lines: 8; fixed-height: false; scrollbar: false; spacing: 2px; }
-element { padding: 7px; spacing: 8px; }
-element selected { background-color: @accent@; text-color: @accent_ink@; }
+mainbox {
+    children: [inputbar, message, listview];
+    spacing: 8px;
+}
+inputbar {
+    children: [prompt, entry];
+    spacing: 10px;
+    padding: 6px;
+    border-radius: 11px;
+    background-color: @popup_surface@;
+}
+prompt {
+    padding: 4px 8px;
+    border-radius: 7px;
+    background-color: @popup_background@;
+    text-color: @popup_lavender@;
+}
+entry {
+    padding: 4px 4px 4px 0px;
+    placeholder: "Type to filter";
+    placeholder-color: @popup_muted@;
+}
+message { padding: 2px 8px; }
+textbox { text-color: @popup_muted@; }
+listview { lines: 7; fixed-height: false; scrollbar: false; spacing: 3px; }
+element {
+    padding: 8px 10px;
+    spacing: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+element normal.normal, element alternate.normal { background-color: transparent; text-color: @popup_foreground@; }
+element normal.active, element alternate.active { background-color: @popup_surface@; text-color: @popup_lavender@; }
+element normal.urgent, element alternate.urgent { background-color: @popup_danger_surface@; text-color: @popup_danger@; }
+element selected.normal, element selected.active, element selected.urgent {
+    background-color: @popup_accent@;
+    text-color: @popup_accent_ink@;
+}
 element-icon { size: 20px; }
 element-text { text-color: inherit; vertical-align: 0.5; }

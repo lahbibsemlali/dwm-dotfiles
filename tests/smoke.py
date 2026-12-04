@@ -137,6 +137,12 @@ class DesktopTests(unittest.TestCase):
             "-matching", "fuzzy",
         ])
 
+    def test_volume_feedback_passes_percentage_to_dunst(self):
+        self.stub("wpctl", 'if [ "$1" = get-volume ]; then printf "Volume: 0.65\\n"; fi\n')
+        env = self.stub("notify-send", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        self.run_command("bin/dwm-action", "volume-up", env=env)
+        self.assertEqual(self.log.read_text().splitlines()[-3:], ["-h", "int:value:65", "Volume 65%"])
+
     @unittest.skipUnless(shutil.which("zsh"), "zsh is not installed")
     def test_zsh_prompt_preserves_branch_and_status(self):
         repo = self.temp / "prompt-demo"
@@ -227,7 +233,10 @@ fi
             return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
 
         for fg, bg in (("foreground", "background"), ("accent_ink", "accent"),
-                       ("muted", "surface"), ("danger", "background")):
+                       ("muted", "surface"), ("danger", "background"),
+                       ("popup_foreground", "popup_background"), ("popup_muted", "popup_surface"),
+                       ("popup_accent_ink", "popup_accent"), ("popup_danger", "popup_danger_surface"),
+                       ("popup_lavender", "popup_background")):
             dark, light = sorted(luminance(palette[key]) for key in (fg, bg))
             with self.subTest(foreground=fg, background=bg):
                 self.assertGreaterEqual((light + 0.05) / (dark + 0.05), 4.5)

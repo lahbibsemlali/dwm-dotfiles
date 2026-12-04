@@ -4,6 +4,7 @@ umask 077
 root=${DWM_DESKTOP:?Launch from the dwm session}
 state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-dotfiles"
 menu=(rofi -theme "$root/.build/config/rofi.rasi")
+picker=("${menu[@]}" -dmenu -no-custom -no-show-icons)
 
 terminal() {
     local user_config="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
@@ -33,7 +34,7 @@ project_terminal() {
         labels+=("${label//$'\n'/ }")
     done
     selected=$(printf '%s\n' "${labels[@]}" |
-        "${menu[@]}" -dmenu -i -matching fuzzy -no-custom -format i -p Projects) || return 0
+        "${picker[@]}" -i -matching fuzzy -format i -p Projects) || return 0
     if [[ ! $selected =~ ^(0|[1-9][0-9]*)$ ]] || (( selected >= ${#repos[@]} )); then
         printf 'Project picker returned an invalid selection.\n' >&2
         return 1
@@ -50,7 +51,7 @@ open_browser() {
 status_menu() {
     local choice
     choice=$(printf '%s\n' Audio Wi-Fi Bluetooth Displays Notifications 'Night light' 'System monitor' \
-        | "${menu[@]}" -dmenu -no-custom -p Desktop) || return 0
+        | "${picker[@]}" -p Desktop) || return 0
     case "$choice" in
         Audio) exec pavucontrol ;;
         Wi-Fi) terminal --title Network nmtui ;;
@@ -65,7 +66,7 @@ status_menu() {
 notification_menu() {
     local choice
     choice=$(printf '%s\n' 'Show last notification' 'Toggle Do Not Disturb' \
-        | "${menu[@]}" -dmenu -no-custom -p Notifications) || return 0
+        | "${picker[@]}" -p Notifications) || return 0
     case "$choice" in
         'Show last notification') exec dunstctl history-pop ;;
         'Toggle Do Not Disturb') exec dunstctl set-paused toggle ;;
@@ -77,7 +78,7 @@ night_light() {
     if ! command -v gammastep >/dev/null; then
         exec notify-send 'Night light' 'Install the optional gammastep package.'
     fi
-    choice=$(printf '%s\n' Warm Normal | "${menu[@]}" -dmenu -no-custom -p 'Night light') || return 0
+    choice=$(printf '%s\n' Warm Normal | "${picker[@]}" -p 'Night light') || return 0
     case "$choice" in
         Warm) exec gammastep -m randr -O 4200 ;;
         Normal) exec gammastep -m randr -x ;;
@@ -85,11 +86,12 @@ night_light() {
 }
 
 show_help() {
-    exec "${menu[@]}" -dmenu -no-custom -i -p "$1" < "$2"
+    exec "${picker[@]}" -i -p "$1" < "$2"
 }
 
 audio() {
-    local device=@DEFAULT_AUDIO_SINK@ value label "id=9910"
+    local device=@DEFAULT_AUDIO_SINK@ value label percent "id=9910"
+    local -a hints=()
     case "$1" in
         volume-up) wpctl set-volume -l 1 "$device" 5%+ ;;
         volume-down) wpctl set-volume "$device" 5%- ;;
@@ -107,9 +109,11 @@ audio() {
     elif [[ $value == *'[MUTED]'* ]]; then
         label="Audio muted"
     else
-        label=$(awk '{printf "Volume %.0f%%", $2 * 100}' <<<"$value")
+        percent=$(awk '{printf "%.0f", $2 * 100}' <<<"$value")
+        label="Volume $percent%"
+        hints=(-h "int:value:$percent")
     fi
-    notify-send -a volume -r "$id" "$label"
+    notify-send -a volume -r "$id" "${hints[@]}" "$label"
 }
 
 brightness() {
@@ -183,12 +187,12 @@ restore_wallpaper() {
 
 power_menu() {
     local choice
-    choice=$(printf '%s\n' Lock Suspend 'Log out' | "${menu[@]}" -dmenu -no-custom -p Session) || return 0
+    choice=$(printf '%s\n' Lock Suspend 'Log out' | "${picker[@]}" -p Session) || return 0
     case "$choice" in
         Lock) loginctl lock-session "${XDG_SESSION_ID:?}" ;;
         Suspend) systemctl suspend ;;
         'Log out')
-            choice=$(printf '%s\n' 'Keep session open' 'Log out' | "${menu[@]}" -dmenu -no-custom -p 'Confirm') || return 0
+            choice=$(printf '%s\n' 'Keep session open' 'Log out' | "${picker[@]}" -p Confirm) || return 0
             [[ $choice != 'Log out' ]] || kill -TERM "$DWM_SESSION_PID"
             ;;
     esac
@@ -229,6 +233,7 @@ case "${1-}" in
     displays) exec arandr ;;
     status-menu) status_menu ;;
     notifications) notification_menu ;;
+    notification-actions) exec "${picker[@]}" -i -p Notifications ;;
     night-light) night_light ;;
     record)
         if command -v obs >/dev/null; then exec obs; fi

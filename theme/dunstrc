@@ -1,42 +1,50 @@
 [global]
     enable_posix_regex = true
-    font = Noto Sans 10
-    width = (280, 360)
+    font = Noto Sans 11
+    width = (280, 344)
     height = (0, 180)
     origin = top-right
-    offset = (12, 36)
+    offset = (14, 46)
     notification_limit = 4
     padding = 12
-    horizontal_padding = 12
+    horizontal_padding = 14
+    corner_radius = 12
     frame_width = 1
-    frame_color = "@border@"
+    frame_color = "@popup_border@"
+    separator_height = 1
     separator_color = frame
     progress_bar = true
     progress_bar_height = 6
+    progress_bar_frame_width = 0
+    progress_bar_corner_radius = 3
+    highlight = "@popup_accent@"
     icon_theme = Adwaita
     enable_recursive_icon_lookup = true
     icon_position = left
+    max_icon_size = 32
+    format = "<b>%s</b>\n%b"
     browser = /usr/bin/xdg-open
-    dmenu = /usr/bin/rofi -dmenu -p Notifications
+    dmenu = dwm-action notification-actions
 
 [urgency_low]
     timeout = 3
-    background = "@background@"
-    foreground = "@foreground@"
+    background = "@popup_surface@"
+    foreground = "@popup_foreground@"
 
 [urgency_normal]
     timeout = 5
-    background = "@background@"
-    foreground = "@foreground@"
+    background = "@popup_surface@"
+    foreground = "@popup_foreground@"
 
 [urgency_critical]
     timeout = 0
-    background = "@background@"
-    foreground = "@danger@"
-    frame_color = "@danger@"
+    background = "@popup_danger_surface@"
+    foreground = "@popup_foreground@"
+    frame_color = "@popup_danger@"
 
 [volume_brightness]
     appname = "^(volume|brightness)$"
-    highlight = "@accent@"
-    timeout = 1
-    format = "%s"
+    highlight = "@popup_accent@"
+    frame_color = "@popup_accent@"
+    timeout = 2
+    format = "<b>%s</b>"
