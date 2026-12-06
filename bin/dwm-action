@@ -258,7 +258,10 @@ case "${1-}" in
         ;;
     emoji) exec rofimoji --selector rofi --clipboarder xclip --action copy ;;
     layout) exec dwm-xkb toggle ;;
-    help) show_help 'dwm shortcuts' "$root/shortcuts.txt" ;;
+    help)
+        sed -n '/^```text$/,/^```$/{ /^```/d; p; }' "$root/docs/KEYBINDS.md" |
+            "${picker[@]}" -i -p 'dwm shortcuts'
+        ;;
     nvim-help)
         if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/dwm/nvim-shortcuts.txt ]]; then
             show_help 'Neovim shortcuts' "${XDG_CONFIG_HOME:-$HOME/.config}/dwm/nvim-shortcuts.txt"

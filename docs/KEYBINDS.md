@@ -1,4 +1,9 @@
-Super + Enter          Terminal
+# dwm keybindings
+
+Press **Super+H** to open this list in Rofi. The **Desktop controls** menu also contains **Saved Wi-Fi profiles**, while **Super+Alt+E** opens NetworkManager's full text interface.
+
+```text
+Super + Enter          Open Kitty
 Super + Alt + Enter    Find a Git project and open Kitty there
 Super + Space          Applications
 Super + W              Find and focus an open window
@@ -12,7 +17,9 @@ Super + Tab            Previous tag view
 Super + S              Scratch tag (tag 0)
 Super + grave          Scratch terminal (key usually left of 1)
 Super + Shift + S      Move window to scratch silently
-Super + J/K or arrows  Next or previous focused window
+Super + J/L or ↓/→     Focus next window
+Super + K or ↑/←       Focus previous window
+Super + Ctrl + H       Focus previous window
 Super + Shift + HJKL   Reorder tiled windows
 Super + Shift + Enter  Promote window to master
 Super + Ctrl + ←/→     Resize master width
@@ -23,6 +30,7 @@ Super + F              Monocle layout / previous layout
 Super + Shift + F      Fullscreen current window
 Super + Shift + V      Toggle floating for current window
 Super + mouse left     Drag window
+Super + mouse middle   Toggle floating for current window
 Super + mouse right    Resize window
 Super + comma / slash  Focus previous / next monitor
 Super + Shift + comma / slash   Send window to previous / next monitor
@@ -40,9 +48,14 @@ Super + period         Emoji picker
 Super + Shift + Space  Switch keyboard layout when configured
 Print or Super + Print Screenshot selection to file and clipboard
 Super + Shift + Print  Open OBS Studio
+Brightness keys       Adjust the display backlight
+Volume and mute keys   Adjust output volume or mute
+Microphone mute key    Toggle microphone mute
+Playback keys          Play, pause, or skip tracks
 Super + Shift + W      Choose a random local wallpaper
 Ctrl + Alt + L         Lock screen
 Super + Shift + E      Session menu
 Super + Shift + R      Restart dwm and reload Xresources
 Super + Shift + Q      Log out of dwm
 Super + H              This list
+```

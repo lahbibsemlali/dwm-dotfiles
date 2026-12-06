@@ -138,6 +138,14 @@ class DesktopTests(unittest.TestCase):
             "-matching", "fuzzy",
         ])
 
+    def test_shortcut_picker_reads_the_markdown_keybinds(self):
+        env = self.stub("rofi", 'cat > "$_TEST_LOG"\n')
+        self.run_command("bin/dwm-action", "help", env=env)
+        lines = self.log.read_text().splitlines()
+        self.assertIn("Super + Shift + R      Restart dwm and reload Xresources", lines)
+        self.assertIn("Super + H              This list", lines)
+        self.assertFalse(any(line.startswith(("#", "```")) for line in lines))
+
     def test_saved_wifi_picker_selects_wifi_by_uuid(self):
         self.stub("nmcli", """case "$*" in
     *" connection show") printf '%s\n' \
