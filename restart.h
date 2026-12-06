@@ -3,10 +3,9 @@
 
 typedef struct {
     int x, y, w, h;
-    unsigned int assignedtag, tags[2], seltags, sellt;
-    int showbar, nmaster;
-    float mfact;
-    size_t layouts[2];
+    unsigned int assignedtag, tags[2], seltags;
+    TagLayout current;
+    TagLayout views[LENGTH(tags) + 1];
     Window selected;
 } SavedMonitor;
 
@@ -40,11 +39,12 @@ writestate(FILE *file)
         return 0;
     for (m = mons; m; m = m->next) {
         SavedMonitor state = {
-            m->mx, m->my, m->mw, m->mh, m->assignedtag,
-            {m->tagset[0], m->tagset[1]}, m->seltags, m->sellt, m->showbar,
-            m->nmaster, m->mfact, {m->lt[0] - layouts, m->lt[1] - layouts},
-            m->sel ? m->sel->win : None,
+            .x = m->mx, .y = m->my, .w = m->mw, .h = m->mh,
+            .assignedtag = m->assignedtag, .tags = {m->tagset[0], m->tagset[1]},
+            .seltags = m->seltags, .current = currentlayout(m),
+            .selected = m->sel ? m->sel->win : None,
         };
+        memcpy(state.views, m->views, sizeof state.views);
         if (fwrite(&state, sizeof state, 1, file) != 1)
             return 0;
     }
@@ -105,11 +105,15 @@ readstate(const char *descriptor)
         savedclients = ecalloc(MAX(1, saved.clients), sizeof *savedclients);
         if (fread(savedmonitors, sizeof *savedmonitors, saved.monitors, file) == saved.monitors &&
             fread(savedclients, sizeof *savedclients, saved.clients, file) == saved.clients) {
-            size_t i;
+            size_t i, j;
             for (i = 0; i < saved.monitors; i++) {
                 const SavedMonitor *state = &savedmonitors[i];
-                if (state->seltags > 1 || state->sellt > 1 || state->layouts[0] >= LENGTH(layouts) ||
-                    state->layouts[1] >= LENGTH(layouts))
+                if (state->seltags > 1 || !validlayout(&state->current) ||
+                    !state->tags[0] || (state->tags[0] & ~TAGMASK) ||
+                    !state->tags[1] || (state->tags[1] & ~TAGMASK))
+                    break;
+                for (j = 0; j < LENGTH(state->views) && validlayout(&state->views[j]); j++);
+                if (j != LENGTH(state->views))
                     break;
             }
             if (i == saved.monitors) {
@@ -149,14 +153,8 @@ restoremonitors(void)
         m->tagset[0] = state->tags[0];
         m->tagset[1] = state->tags[1];
         m->seltags = state->seltags;
-        m->sellt = state->sellt;
-        m->showbar = state->showbar;
-        m->nmaster = state->nmaster;
-        m->mfact = state->mfact;
-        m->lt[0] = &layouts[state->layouts[0]];
-        m->lt[1] = &layouts[state->layouts[1]];
-        snprintf(m->ltsymbol, sizeof m->ltsymbol, "%s", m->lt[m->sellt]->symbol);
-        updatebarpos(m);
+        memcpy(m->views, state->views, sizeof state->views);
+        applylayout(m, &state->current);
         if (m->num == saved.selected)
             selmon = m;
     }

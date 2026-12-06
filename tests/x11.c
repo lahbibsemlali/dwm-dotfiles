@@ -11,6 +11,7 @@
 
 static Display *display;
 static Window root;
+enum { Shift = 1, Control = 2 };
 
 static void
 pause_for_wm(void)
@@ -32,18 +33,23 @@ open_window(void)
 }
 
 static void
-key(KeySym symbol, int shift)
+key(KeySym symbol, unsigned int modifiers)
 {
     KeyCode super_key = XKeysymToKeycode(display, XK_Super_L);
     KeyCode shift_key = XKeysymToKeycode(display, XK_Shift_L);
+    KeyCode control_key = XKeysymToKeycode(display, XK_Control_L);
     KeyCode keycode = XKeysymToKeycode(display, symbol);
 
     XTestFakeKeyEvent(display, super_key, True, CurrentTime);
-    if (shift)
+    if (modifiers & Shift)
         XTestFakeKeyEvent(display, shift_key, True, CurrentTime);
+    if (modifiers & Control)
+        XTestFakeKeyEvent(display, control_key, True, CurrentTime);
     XTestFakeKeyEvent(display, keycode, True, CurrentTime);
     XTestFakeKeyEvent(display, keycode, False, CurrentTime);
-    if (shift)
+    if (modifiers & Control)
+        XTestFakeKeyEvent(display, control_key, False, CurrentTime);
+    if (modifiers & Shift)
         XTestFakeKeyEvent(display, shift_key, False, CurrentTime);
     XTestFakeKeyEvent(display, super_key, False, CurrentTime);
     XFlush(display);
@@ -81,22 +87,58 @@ test_restart(void)
 {
     Window first = open_window(), second;
     expect_x(first, 6);
-    key(XK_2, 1);
+    key(XK_2, Shift);
     key(XK_1, 0);
     expect_x(first, -1);
     second = open_window();
     expect_x(second, 6);
     set_gap(19);
-    key(XK_r, 1);
+    key(XK_r, Shift);
     expect_x(second, 19);
     expect_x(first, -1);
     key(XK_2, 0);
     expect_x(first, 19);
     expect_x(second, -1);
     set_gap(14);
-    key(XK_r, 1);
+    key(XK_r, Shift);
     expect_x(first, 14);
     expect_x(second, -1);
+}
+
+static void
+test_pertag(void)
+{
+    Window first = open_window(), second, scratch;
+    expect_x(first, 6);
+    key(XK_f, 0);
+    expect_x(first, 0);
+    key(XK_2, 0);
+    expect_x(first, -1);
+    second = open_window();
+    expect_x(second, 6);
+    key(XK_1, 0);
+    expect_x(first, 0);
+    key(XK_2, 0);
+    expect_x(second, 6);
+    key(XK_1, Control);
+    key(XK_f, 0);
+    expect_x(first, 0);
+    expect_x(second, 0);
+    key(XK_1, Control);
+    expect_x(first, -1);
+    expect_x(second, 6);
+    set_gap(14);
+    key(XK_r, Shift);
+    expect_x(second, 14);
+    key(XK_1, 0);
+    expect_x(first, 0);
+    key(XK_s, 0);
+    expect_x(first, -1);
+    scratch = open_window();
+    expect_x(scratch, 14);
+    key(XK_s, 0);
+    expect_x(first, 0);
+    expect_x(scratch, -1);
 }
 
 int
@@ -108,6 +150,8 @@ main(int argc, char **argv)
         expect_x(open_window(), atoi(argv[2]));
     else if (argc == 2 && strcmp(argv[1], "restart") == 0)
         test_restart();
+    else if (argc == 2 && strcmp(argv[1], "pertag") == 0)
+        test_pertag();
     else
         return 2;
     XCloseDisplay(display);

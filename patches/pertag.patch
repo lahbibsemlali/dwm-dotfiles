@@ -1,0 +1,65 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -111,7 +111,15 @@
+ 	void (*arrange)(Monitor *);
+ } Layout;
+ 
++typedef struct {
++	size_t layouts[2];
++	unsigned int sellt;
++	int showbar, nmaster, configured;
++	float mfact;
++} TagLayout;
++
+ struct Monitor {
++	TagLayout *views;
+ 	char ltsymbol[16];
+ 	float mfact;
+ 	int nmaster;
+@@ -274,6 +282,7 @@
+ #include "config.h"
+ #include "bar.h"
+ #include "resources.h"
++#include "pertag.h"
+ #include "restart.h"
+ 
+ /* compile-time check if all tags fit into an unsigned int bit array. */
+@@ -505,6 +514,7 @@
+ 	}
+ 	XUnmapWindow(dpy, mon->barwin);
+ 	XDestroyWindow(dpy, mon->barwin);
++	free(mon->views);
+ 	free(mon);
+ }
+ 
+@@ -634,6 +644,7 @@
+ 	Monitor *m;
+ 
+ 	m = ecalloc(1, sizeof(Monitor));
++	m->views = ecalloc(LENGTH(tags) + 1, sizeof *m->views);
+ 	if (mons)
+ 		m->assignedtag = freeworkspacetag();
+ 	m->tagset[0] = m->tagset[1] = m->assignedtag ? m->assignedtag : 1;
+@@ -1720,8 +1731,10 @@
+ {
+ 	unsigned int newtagset = selmon->tagset[selmon->seltags] ^ (arg->ui & localtags(selmon));
+ 
+-	if (newtagset) {
++	if (newtagset && newtagset != selmon->tagset[selmon->seltags]) {
++		saveview(selmon);
+ 		selmon->tagset[selmon->seltags] = newtagset;
++		loadview(selmon);
+ 		focus(NULL);
+ 		arrange(selmon);
+ 	}
+@@ -2029,8 +2042,10 @@
+ 		selmon = m;
+ 	}
+ 	if (tagmask != m->tagset[m->seltags]) {
++		saveview(m);
+ 		m->seltags ^= 1;
+ 		m->tagset[m->seltags] = tagmask;
++		loadview(m);
+ 	}
+ 	focus(NULL);
+ 	arrange(m);
