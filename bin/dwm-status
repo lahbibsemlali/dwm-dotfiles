@@ -8,7 +8,13 @@ if [[ -z $battery ]]; then
     done
 fi
 backlight=
-if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then backlight="/sys/class/backlight/$DWM_BACKLIGHT_DEVICE"; fi
+if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then
+    backlight="/sys/class/backlight/$DWM_BACKLIGHT_DEVICE"
+else
+    for device in /sys/class/backlight/*; do
+        if [[ -r $device/brightness ]]; then backlight=$device; break; fi
+    done
+fi
 previous=
 warned=0
 refresh_fd=
@@ -36,7 +42,7 @@ while :; do
         if [[ $status == Discharging ]] && (( capacity <= 15 )); then
             if (( !warned )) && notify-send -u critical 'Battery low' "$capacity% remaining"; then
                 warned=1
-                if [[ -n $backlight && -r $backlight/brightness && -r $backlight/max_brightness ]] &&
+                if [[ -n ${DWM_BACKLIGHT_DEVICE-} && -r $backlight/brightness && -r $backlight/max_brightness ]] &&
                    read -r level < "$backlight/brightness" && read -r maximum < "$backlight/max_brightness" &&
                    (( level * 100 > maximum * 30 )); then
                     brightnessctl --device="$DWM_BACKLIGHT_DEVICE" -q set 30%
@@ -54,9 +60,15 @@ while :; do
             audio=$(awk -v level="$volume" 'BEGIN {printf "VOL %.0f%%", level * 100}')
         fi
     fi
+    brightness=
+    if [[ -n $backlight && -r $backlight/brightness && -r $backlight/max_brightness ]] &&
+       read -r level < "$backlight/brightness" && read -r maximum < "$backlight/max_brightness" &&
+       (( maximum > 0 )); then
+        brightness="$(( (100 * level + maximum / 2) / maximum ))%"
+    fi
     printf -v clock '%(%a %d %b  %H:%M)T' -1
     # xsetroot writes WM_NAME as an X11 STRING property. Keep it ASCII.
-    current="$network|$audio|$charge|$clock"
+    current="$network|$audio|$charge|$clock|$brightness"
     if [[ $previous != "$current" ]]; then
         xsetroot -name "$current" || exit 1
         previous=$current

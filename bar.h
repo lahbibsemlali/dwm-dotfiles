@@ -44,7 +44,7 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     int width, clockx, titleend;
     char status[sizeof stext], label[64];
     char clocklabel[sizeof stext + 8];
-    char *values[4] = { "", "", "", "--:--" };
+    char *values[] = { "", "", "", "--:--", "" };
     char *field, *separator;
     Client *c;
 
@@ -81,15 +81,16 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
 
     memcpy(status, stext, sizeof status);
     field = status;
-    for (i = 0; i + 1 < LENGTH(values); i++) {
-        if (!(separator = strchr(field, '|')))
+    for (i = 0; i < LENGTH(values); i++) {
+        separator = strchr(field, '|');
+        if (separator)
+            *separator = '\0';
+        if (*field)
+            values[i] = field;
+        if (!separator)
             break;
-        *separator = '\0';
-        values[i] = field;
         field = separator + 1;
     }
-    if (i + 1 == LENGTH(values) && *field)
-        values[i] = field;
 
     rightbaritem(&end, &right, left, ClkPanelPower, "󰐥");
     if (strncmp(values[1], "VOL ", 4) == 0)
@@ -105,6 +106,10 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
         int charging = values[2][0] == 'A';
         snprintf(label, sizeof label, "%s  %.12s", charging ? "󰂄" : "󰁹",
                  values[2] + (charging ? 3 : 4));
+        rightbaritem(&end, &right, left, ClkStatusText, label);
+    }
+    if (*values[4]) {
+        snprintf(label, sizeof label, "󰃠  %.12s", values[4]);
         rightbaritem(&end, &right, left, ClkStatusText, label);
     }
 

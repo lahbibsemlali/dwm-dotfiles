@@ -187,10 +187,12 @@ fi
         (battery / "capacity").write_text("91\n")
         (battery / "status").write_text("Charging\n")
         env["DWM_BATTERY_SYSFS"] = str(battery)
+        env["DWM_BACKLIGHT_DEVICE"] = "no-such-dwm-test-backlight"
         self.run_command("bin/dwm-status", expect=1, env=env)
         status = self.log.read_bytes()
         self.assertTrue(status.isascii())
         self.assertIn(b"|VOL 65%|AC 91%|", status)
+        self.assertTrue(status.endswith(b"|"))
 
     def test_volume_action_refreshes_status_before_periodic_poll(self):
         volume = self.temp / "volume"
