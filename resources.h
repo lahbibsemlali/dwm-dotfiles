@@ -12,6 +12,23 @@ resource(XrmDatabase db, const char *key)
     return value.addr;
 }
 
+static int
+validfont(const char *name)
+{
+    FcPattern *pattern = FcNameParse((const FcChar8 *)name);
+    double size;
+    int valid = 1;
+
+    if (!pattern)
+        return 0;
+    if (FcPatternGetDouble(pattern, FC_SIZE, 0, &size) == FcResultMatch)
+        valid = size >= 6 && size <= 64;
+    if (FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &size) == FcResultMatch)
+        valid = valid && size >= 6 && size <= 96;
+    FcPatternDestroy(pattern);
+    return valid;
+}
+
 static void
 loadresources(void)
 {
@@ -41,7 +58,7 @@ loadresources(void)
     if ((value = resource(db, "dwm.gaps")) && *value && strlen(value) <= 2 &&
         strspn(value, "0123456789") == strlen(value) && atoi(value) <= 48)
         gappx = atoi(value);
-    if ((value = resource(db, "dwm.font")) && *value && strlen(value) < sizeof font) {
+    if ((value = resource(db, "dwm.font")) && *value && strlen(value) < sizeof font && validfont(value)) {
         strcpy(font, value);
         fonts[0] = font;
     }

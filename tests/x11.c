@@ -7,6 +7,7 @@
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/XTest.h>
 
 static Display *display;
@@ -141,6 +142,29 @@ test_pertag(void)
     expect_x(scratch, -1);
 }
 
+static void
+test_appearance(int x, int min_y, int max_y, const char *border)
+{
+    XWindowAttributes attributes;
+    XColor color, exact;
+    XImage *image;
+    unsigned long pixel;
+    Window window = open_window();
+
+    expect_x(window, x);
+    assert(XGetWindowAttributes(display, window, &attributes));
+    if (attributes.y < min_y || attributes.y > max_y) {
+        fprintf(stderr, "Window y=%d, expected %d–%d\n", attributes.y, min_y, max_y);
+        exit(1);
+    }
+    assert(XAllocNamedColor(display, DefaultColormap(display, DefaultScreen(display)), border, &color, &exact));
+    image = XGetImage(display, root, attributes.x, attributes.y, 1, 1, AllPlanes, ZPixmap);
+    assert(image);
+    pixel = XGetPixel(image, 0, 0);
+    XDestroyImage(image);
+    assert(pixel == color.pixel);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -148,6 +172,8 @@ main(int argc, char **argv)
     root = DefaultRootWindow(display);
     if (argc == 3 && strcmp(argv[1], "gaps") == 0)
         expect_x(open_window(), atoi(argv[2]));
+    else if (argc == 6 && strcmp(argv[1], "appearance") == 0)
+        test_appearance(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), argv[5]);
     else if (argc == 2 && strcmp(argv[1], "restart") == 0)
         test_restart();
     else if (argc == 2 && strcmp(argv[1], "pertag") == 0)

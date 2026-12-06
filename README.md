@@ -94,7 +94,7 @@ dwm.font: JetBrainsMono Nerd Font:size=10
 dwm.selected.border: #7AA2F7
 ```
 
-`dwm.gaps` accepts 0–48 pixels. Color groups are `normal`, `selected`, `bar`, `panel`, `idle`, `urgent`, `active`, and `clock`. Each accepts `foreground`, `background`, and `border` in `#RRGGBB` format. Press **Super+Shift+R** to re-execute the running dwm build with the new settings and retain open windows, tags and layouts. Single tags remember their layouts independently. Each monitor shares one layout state for its combined-tag views.
+`dwm.gaps` accepts 0–48 pixels. Font overrides accept 6–64 pt via `size` or 6–96 px via `pixelsize`. Color groups are `normal`, `selected`, `bar`, `panel`, `idle`, `urgent`, `active`, and `clock`. Each accepts `foreground`, `background`, and `border` in `#RRGGBB` format. Press **Super+Shift+R** to re-execute the running dwm build with the new settings and retain open windows, tags and layouts. Single tags remember their layouts independently. Each monitor shares one layout state for its combined-tag views.
 
 Put overrides in `~/.config/dwm/host.sh` under the active XDG config directory. This local file is loaded after the profile and stays outside the repo.
 

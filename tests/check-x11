@@ -5,10 +5,10 @@ cd -- "$(dirname -- "$(realpath -- "$0")")/.."
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 cc -std=c99 -Wall -Wextra -Werror tests/x11.c -lX11 -lXtst -o "$temp/check"
-printf 'dwm.gaps: 17\n' >"$temp/valid"
-printf 'dwm.gaps: -17\ndwm.selected.border: invalid\n' >"$temp/invalid"
+printf 'dwm.gaps: 17\ndwm.font: monospace:size=22\ndwm.selected.border: #71c4f8\n' >"$temp/valid"
+printf 'dwm.gaps: -17\ndwm.font: monospace:size=130\ndwm.selected.border: invalid\n' >"$temp/invalid"
 
-DWM_TEST_XRESOURCES="$temp/valid" ./tests/xephyr "$temp/check" gaps 17
-DWM_TEST_XRESOURCES="$temp/invalid" ./tests/xephyr "$temp/check" gaps 6
+DWM_TEST_XRESOURCES="$temp/valid" ./tests/xephyr "$temp/check" appearance 17 43 90 '#71c4f8'
+DWM_TEST_XRESOURCES="$temp/invalid" ./tests/xephyr "$temp/check" appearance 6 6 40 '#91dfc9'
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" restart
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" pertag
