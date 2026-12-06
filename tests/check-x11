@@ -12,3 +12,4 @@ DWM_TEST_XRESOURCES="$temp/valid" ./tests/xephyr "$temp/check" appearance 17 43 
 DWM_TEST_XRESOURCES="$temp/invalid" ./tests/xephyr "$temp/check" appearance 6 6 40 '#91dfc9'
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" restart
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" pertag
+DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" arabic-title

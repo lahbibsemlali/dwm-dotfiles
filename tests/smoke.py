@@ -265,15 +265,18 @@ esac
         for name in ("config.h", "wm-actions.h", "bar.h", "resources.h", "restart.h", "pertag.h"):
             shutil.copyfile(ROOT / name, source / name)
         test = self.temp / "test-workspaces"
+        shaping_libraries = ["pangocairo", "pangoft2", "cairo-xlib"]
+        shaping_cflags = subprocess.check_output(["pkg-config", "--cflags", *shaping_libraries], text=True).split()
+        shaping_ldflags = subprocess.check_output(["pkg-config", "--libs", *shaping_libraries], text=True).split()
         stubs = ["XineramaIsActive", "XineramaQueryScreens", "XQueryPointer",
                  "XUnmapWindow", "XDestroyWindow", "XGetWMHints", "drw_fontset_getwidth"]
         subprocess.run([
             "cc", "-std=c99", "-Wno-deprecated-declarations", "-D_DEFAULT_SOURCE",
             "-DXINERAMA", '-DVERSION="6.8"',
-            "-I", source, "-I/usr/include/freetype2", "-o", test,
+            "-I", source, "-I/usr/include/freetype2", *shaping_cflags, "-o", test,
             ROOT / "tests/workspaces.c", source / "drw.c", source / "util.c",
             *(f"-Wl,--wrap={stub}" for stub in stubs),
-            "-lX11", "-lXinerama", "-lfontconfig", "-lXft",
+            "-lX11", "-lXinerama", "-lfontconfig", "-lXft", *shaping_ldflags,
         ], check=True)
         subprocess.run([test], check=True)
 

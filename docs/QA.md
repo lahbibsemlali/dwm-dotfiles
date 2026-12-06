@@ -12,6 +12,7 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 - Read-only checks on the deployed X11 session confirmed Intel direct rendering and TearFree. The Xorg startup log still records a missing legacy i965 indirect GLX driver and a software fallback for indirect GLX. The current session log had three non-fatal xsecurelock `BadWindow` messages and none of the previously recorded Fontconfig, compositor-detection, or clipboard-conversion warnings. No configuration change was justified by these messages.
 - The user reported that the physical checks on the deployed build passed. The kernel journal also records previous `s2idle` entries and exits. The candidate was tested in Xephyr without triggering host locking or sleep.
 - The candidate rendered color emoji in a dwm title, Kitty and Dunst in Xephyr. Kitty's fallback log identified Noto Color Emoji. Arabic glyphs appeared in the title, but dwm's Xft rendering lacks Arabic shaping and bidirectional ordering. Rofi accepted the updated theme and round-tripped an Arabic and emoji entry.
+- The Arabic title follow-up uses Pango for joined letters and bidirectional ordering. The Xephyr regression checks that ordinary Arabic characters and the same text written as joined letterforms produce identical panel pixels.
 
 ## Repository checks
 

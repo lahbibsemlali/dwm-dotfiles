@@ -6,6 +6,7 @@ base-devel
 bluez
 blueman
 brightnessctl
+cairo
 copyq
 dbus
 dunst
@@ -24,6 +25,7 @@ maim
 networkmanager
 noto-fonts
 noto-fonts-emoji
+pango
 pavucontrol
 pipewire-pulse
 playerctl

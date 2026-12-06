@@ -1,0 +1,24 @@
+--- a/config.mk
++++ b/config.mk
+@@ -22,8 +22,8 @@
+ #MANPREFIX = ${PREFIX}/man
+ 
+ # includes and libs
+-INCS = -I${X11INC} -I${FREETYPEINC}
+-LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS}
++INCS = -I${X11INC} -I${FREETYPEINC} $(shell pkg-config --cflags pangocairo pangoft2 cairo-xlib)
++LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS} $(shell pkg-config --libs pangocairo pangoft2 cairo-xlib)
+ 
+ # flags
+ CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700L -DVERSION=\"${VERSION}\" ${XINERAMAFLAGS}
+--- a/dwm.c
++++ b/dwm.c
+@@ -1346,7 +1346,7 @@
+ 	/* main event loop */
+ 	XSync(dpy, False);
+ 	while (running && !XNextEvent(dpy, &ev))
+-		if (handler[ev.type])
++		if ((unsigned int)ev.type < LENGTH(handler) && handler[ev.type])
+ 			handler[ev.type](&ev); /* call handler */
+ }
+ 

@@ -1,4 +1,8 @@
 /* Native X11 panel. Drawing and button hit testing share the same geometry. */
+#include <cairo-xlib.h>
+#include <pango/pangocairo.h>
+#include <pango/pangofc-fontmap.h>
+
 enum { BarEdge = 8, BarGap = 8, BarPad = 4, BarInset = 5, BarCapacity = LENGTH(tags) + 10 };
 enum { BarSingle, BarWorkspaces, BarControls, BarGroupCount };
 
@@ -7,6 +11,92 @@ typedef struct {
     unsigned int click, tag;
     char label[256];
 } BarItem;
+
+static int
+hasarabic(const char *text)
+{
+    for (const char *p = text; *p;) {
+        if ((unsigned char)*p < 0x80) {
+            p++;
+            continue;
+        }
+        gunichar ch = g_utf8_get_char_validated(p, -1);
+        if (ch == (gunichar)-1 || ch == (gunichar)-2) {
+            p++;
+            continue;
+        }
+        if (g_unichar_get_script(ch) == G_UNICODE_SCRIPT_ARABIC)
+            return 1;
+        p = g_utf8_next_char(p);
+    }
+    return 0;
+}
+
+static PangoLayout *
+arabictitle(const char *text)
+{
+    static PangoLayout *layout;
+
+    if (!hasarabic(text))
+        return NULL;
+    if (!layout) {
+        FcPattern *pattern = drw->fonts->xfont->pattern;
+        PangoContext *context = pango_font_map_create_context(pango_cairo_font_map_get_default());
+        PangoFontDescription *font = pango_fc_font_description_from_pattern(pattern, TRUE);
+        double pixels;
+
+        if (FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &pixels) == FcResultMatch)
+            pango_font_description_set_absolute_size(font, pixels * PANGO_SCALE);
+        layout = pango_layout_new(context);
+        pango_layout_set_font_description(layout, font);
+        pango_layout_set_single_paragraph_mode(layout, TRUE);
+        pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+        pango_font_description_free(font);
+        g_object_unref(context);
+    }
+    if (strcmp(text, pango_layout_get_text(layout))) {
+        char *valid = g_utf8_make_valid(text, -1);
+        pango_layout_set_text(layout, valid, -1);
+        g_free(valid);
+    }
+    return layout;
+}
+
+static int
+titlewidth(const char *text)
+{
+    PangoLayout *layout = arabictitle(text);
+    int width;
+
+    if (!layout)
+        return TEXTW(text);
+    pango_layout_set_width(layout, -1);
+    pango_layout_get_pixel_size(layout, &width, NULL);
+    return width + lrpad;
+}
+
+static void
+drawarabictitle(PangoLayout *layout, int x, int width)
+{
+    const XRenderColor *text = &drw->scheme[ColFg].color;
+    PangoRectangle logical;
+    cairo_surface_t *surface;
+    cairo_t *drawing;
+
+    if (width <= 0)
+        return;
+    pango_layout_set_width(layout, width * PANGO_SCALE);
+    pango_layout_get_pixel_extents(layout, NULL, &logical);
+    surface = cairo_xlib_surface_create(dpy, drw->drawable, DefaultVisual(dpy, screen), drw->w, drw->h);
+    drawing = cairo_create(surface);
+    cairo_rectangle(drawing, x, 0, width, bh);
+    cairo_clip(drawing);
+    cairo_set_source_rgb(drawing, text->red / 65535.0, text->green / 65535.0, text->blue / 65535.0);
+    cairo_move_to(drawing, x, (bh - logical.height) / 2 - logical.y);
+    pango_cairo_show_layout(drawing, layout);
+    cairo_destroy(drawing);
+    cairo_surface_destroy(surface);
+}
 
 static void
 addbaritem(BarItem **end, int x, int width, int colors, int group, unsigned int click,
@@ -122,7 +212,8 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
         titleend = clockx - BarGap;
     }
     if (m->sel && titleend - left >= lrpad + 8) {
-        width = MIN(320, MIN((int)TEXTW(m->sel->name), titleend - left));
+        width = titlewidth(m->sel->name);
+        width = MIN(320, MIN(width, titleend - left));
         addbaritem(&end, left, width, SchemeBar, BarSingle, ClkWinTitle, 0, m->sel->name);
     }
     return end - items;
@@ -188,6 +279,7 @@ drawbar(Monitor *m)
     for (i = 0; i < count; i++) {
         const BarItem *item = &items[i];
         int textinset = MIN(5, MIN(item->width / 4, lrpad / 2));
+        PangoLayout *title = item->click == ClkWinTitle ? arabictitle(item->label) : NULL;
 
         colors = scheme[item->colors];
         if (item->group == BarSingle && item->colors == SchemeBarClock)
@@ -196,8 +288,11 @@ drawbar(Monitor *m)
         else if (item->colors == SchemeBarActive || item->colors == SchemePanelUrgent)
             barrounded(item->x, BarInset + 2, item->width, height - 4, 6, colors[ColBg].pixel);
         drw_setscheme(drw, colors);
-        drw_text(drw, item->x + textinset, BarInset + 2, item->width - 2 * textinset,
-                 height - 4, lrpad / 2 - textinset, item->label, 0);
+        if (title)
+            drawarabictitle(title, item->x + lrpad / 2, item->width - lrpad / 2 - textinset);
+        else
+            drw_text(drw, item->x + textinset, BarInset + 2, item->width - 2 * textinset,
+                     height - 4, lrpad / 2 - textinset, item->label, 0);
         if (item->click == ClkTagBar && item->colors == SchemePanel)
             drw_rect(drw, item->x + item->width / 2 - 2, bh - BarInset - 3, 4, 1, 1, 0);
     }

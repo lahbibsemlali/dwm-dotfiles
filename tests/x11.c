@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,14 +21,20 @@ pause_for_wm(void)
     nanosleep(&(struct timespec){.tv_nsec = 10000000}, NULL);
 }
 
+static void
+set_title(Window win, const char *title)
+{
+    XChangeProperty(display, win, XInternAtom(display, "_NET_WM_NAME", False),
+                    XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,
+                    (const unsigned char *)title, strlen(title));
+    XFlush(display);
+}
+
 static Window
 open_window(void)
 {
-    const char title[] = "Nested window · العربية 😀";
     Window win = XCreateSimpleWindow(display, root, 200, 100, 120, 90, 0, 0, 0);
-    XChangeProperty(display, win, XInternAtom(display, "_NET_WM_NAME", False),
-                    XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,
-                    (const unsigned char *)title, sizeof title - 1);
+    set_title(win, "Nested window · العربية 😀");
     XMapWindow(display, win);
     XFlush(display);
     return win;
@@ -70,6 +77,78 @@ expect_x(Window win, int expected)
     }
     fprintf(stderr, "Window x=%d, expected %d\n", attributes.x, expected);
     exit(1);
+}
+
+static Window
+find_bar(void)
+{
+    Window parent, root_return, bar = None, *children = NULL;
+    unsigned int count;
+
+    assert(XQueryTree(display, root, &root_return, &parent, &children, &count));
+    for (unsigned int i = 0; i < count && !bar; i++) {
+        XClassHint hint;
+        XWindowAttributes attributes;
+        if (XGetWindowAttributes(display, children[i], &attributes) && attributes.override_redirect &&
+            XGetClassHint(display, children[i], &hint)) {
+            if (strcmp(hint.res_class, "dwm") == 0)
+                bar = children[i];
+            XFree(hint.res_name);
+            XFree(hint.res_class);
+        }
+    }
+    XFree(children);
+    assert(bar != None);
+    return bar;
+}
+
+static uint64_t
+bar_image(Window bar)
+{
+    XWindowAttributes attributes;
+    uint64_t hash = 0;
+    XImage *image;
+
+    assert(XGetWindowAttributes(display, bar, &attributes));
+    image = XGetImage(display, bar, 0, 0, attributes.width, attributes.height, AllPlanes, ZPixmap);
+    assert(image);
+    for (int y = 0; y < image->height; y++)
+        for (int x = 0; x < image->width; x++)
+            hash = (hash ^ XGetPixel(image, x, y)) * UINT64_C(1099511628211);
+    XDestroyImage(image);
+    return hash;
+}
+
+static uint64_t
+visible_title(Window client, Window bar, const char *title, uint64_t previous)
+{
+    set_title(client, title);
+    for (int attempt = 0; attempt < 150; attempt++) {
+        uint64_t hash = bar_image(bar);
+        if (hash != previous)
+            return hash;
+        pause_for_wm();
+    }
+    fprintf(stderr, "Panel did not redraw the changed title\n");
+    exit(1);
+}
+
+static void
+test_arabic_title(void)
+{
+    Window client = open_window(), bar = find_bar();
+    uint64_t initial, logical, unrelated, shaped;
+
+    expect_x(client, 6);
+    initial = bar_image(bar);
+    logical = visible_title(client, bar, "ببب", initial);
+    unrelated = visible_title(client, bar, "مرحبا", logical);
+    /* Same connected initial, medial and final forms in logical order. */
+    shaped = visible_title(client, bar, "ﺑﺒﺐ", unrelated);
+    if (logical != shaped) {
+        fprintf(stderr, "Arabic title did not render the joined letterforms\n");
+        exit(1);
+    }
 }
 
 static void
@@ -178,6 +257,8 @@ main(int argc, char **argv)
         test_restart();
     else if (argc == 2 && strcmp(argv[1], "pertag") == 0)
         test_pertag();
+    else if (argc == 2 && strcmp(argv[1], "arabic-title") == 0)
+        test_arabic_title();
     else
         return 2;
     XCloseDisplay(display);
