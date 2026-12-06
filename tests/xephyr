@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "$(realpath -- "$0")")/.."
+
+: "${DISPLAY:?Start from an X11 desktop}"
+for tool in Xephyr xauth mcookie xprop; do
+    command -v "$tool" >/dev/null || { printf 'Missing %s\n' "$tool" >&2; exit 1; }
+done
+[[ -x .build/dwm ]] || { printf 'Build the candidate in this checkout first.\n' >&2; exit 1; }
+
+temp=$(mktemp -d)
+server=
+wm=
+cleanup() {
+    local status=$?
+    trap - EXIT
+    if (( status != 0 )); then
+        cat -- "$temp/xephyr.log" "$temp/dwm.log" 2>/dev/null || :
+    fi
+    if [[ -n $wm ]]; then kill "$wm" 2>/dev/null || :; wait "$wm" 2>/dev/null || :; fi
+    if [[ -n $server ]]; then kill "$server" 2>/dev/null || :; wait "$server" 2>/dev/null || :; fi
+    rm -rf -- "$temp"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+auth="$temp/Xauthority"
+touch "$auth"
+: >"$temp/display"
+cookie=$(mcookie)
+printf 'add :65535 MIT-MAGIC-COOKIE-1 %s\n' "$cookie" | xauth -f "$auth" -q
+Xephyr -displayfd 3 -screen 1280x720 -auth "$auth" -nolisten tcp -noreset -no-host-grab \
+    -title 'dwm nested test' 3>"$temp/display" >"$temp/xephyr.log" 2>&1 &
+server=$!
+for (( attempt = 0; attempt < 100; attempt++ )); do
+    if read -r display <"$temp/display"; then break; fi
+    kill -0 "$server" 2>/dev/null || break
+    sleep 0.05
+done
+[[ ${display-} =~ ^[0-9]+$ && :$display != "${DISPLAY%%.*}" ]] || {
+    printf 'Xephyr did not allocate a separate display.\n' >&2; exit 1;
+}
+printf 'add :%s MIT-MAGIC-COOKIE-1 %s\n' "$display" "$cookie" | xauth -f "$auth" -q
+mkdir "$temp"/{home,config,state,runtime,cache,data}
+nested=(env -i "PATH=$PWD/bin:$PWD/.build:$PATH" LANG=C.UTF-8 "HOME=$temp/home"
+        "XDG_CONFIG_HOME=$temp/config" "XDG_STATE_HOME=$temp/state" "XDG_RUNTIME_DIR=$temp/runtime"
+        "XDG_CACHE_HOME=$temp/cache" "XDG_DATA_HOME=$temp/data"
+        "DISPLAY=:$display" "XAUTHORITY=$auth" "DWM_DESKTOP=$PWD")
+
+"${nested[@]}" "$PWD/.build/dwm" >"$temp/dwm.log" 2>&1 &
+wm=$!
+for (( attempt = 0; attempt < 100; attempt++ )); do
+    if check=$("${nested[@]}" xprop -root -notype _NET_SUPPORTING_WM_CHECK 2>/dev/null) &&
+       [[ $check =~ (0x[[:xdigit:]]+)$ ]] &&
+       "${nested[@]}" xprop -id "${BASH_REMATCH[1]}" _NET_WM_NAME | grep -Fq '"dwm"'; then
+        printf 'Candidate dwm is running in Xephyr on :%s.\n' "$display"
+        if (( $# )); then "${nested[@]}" "$@"; fi
+        kill -0 "$wm"
+        exit
+    fi
+    kill -0 "$wm" 2>/dev/null || break
+    sleep 0.05
+done
+printf 'Candidate dwm did not register on the nested display.\n' >&2
+exit 1

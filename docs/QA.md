@@ -15,6 +15,45 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 | Config and syntax | `bash -n` for shell scripts, `rofi -rasi-validate .build/config/rofi.rasi`, and `desktop-file-validate` on the generated X11 session entry |
 | Private data | Staged text and filenames reviewed for credentials, personal paths, private evidence and personal assets before committing |
 
+## Nested X11 test and rollback
+
+From an X11 desktop, build in the **isolated candidate checkout** and run:
+
+```bash
+./build
+python3 tests/smoke.py -v
+./tests/xephyr
+```
+
+The runner uses a free display, private X authority and temporary XDG directories. It starts only the candidate dwm and checks its window-manager registration. Pass a foreground test command after `./tests/xephyr` to use the nested environment. Use test doubles for commands that access real audio, backlight, power or shared services. The production `session` launcher is for regular login.
+
+If Xephyr is missing, the user can install it with `sudo pacman -Syu --needed xorg-server-xephyr`.
+
+Before publishing from the live checkout, make a private checkpoint of the clean source revision and its current artifacts. Save any uncommitted changes before following this procedure.
+
+```bash
+umask 077
+checkpoint=$(mktemp -d "${XDG_STATE_HOME:-$HOME/.local/state}/dwm-dotfiles/pre-deploy.XXXXXX")
+git rev-parse HEAD > "$checkpoint/revision"
+mkdir "$checkpoint/artifacts"
+cp -a .build/dwm .build/dwm-xkb .build/dwm-display-watch .build/config "$checkpoint/artifacts/"
+printf '%s\n' "$checkpoint"
+```
+
+For one change, use `git revert <commit>` in the checkout containing it and rebuild and retest the reverted candidate before publishing. To restore the entire deployment from its checkpoint, revert the deployed source commits newest first. From the live checkout, restore the matched artifacts without restarting:
+
+```bash
+bash -e -c '
+    for artifact in dwm dwm-xkb dwm-display-watch config/dunstrc config/kitty.conf config/rofi.rasi; do
+        staged=$(mktemp ".build/$artifact.restore.XXXXXX")
+        cp -p -- "$1/artifacts/$artifact" "$staged"
+        mv -fT -- "$staged" ".build/$artifact"
+    done
+' bash "$checkpoint"
+```
+
+The restored binaries load on the next normal dwm login.
+
 ## Live acceptance
 
 The enhanced desktop passed its first local `./verify-live` check. The correct binary ran in an active X11 session. The built-in panel ran at 1920×1080 at 60.01 Hz, with the HDMI display extended to the right at 2560×1440 at 59.95 Hz. Intel UHD Graphics 620 showed direct rendering and Mesa acceleration. Dunst and CopyQ responded, and PipeWire reported the default playback volume. The status property exposed a separator encoding issue that was fixed and tested with a simulated X11 status writer. The live check after that change is pending. Evidence remains under the user’s XDG state directory.
