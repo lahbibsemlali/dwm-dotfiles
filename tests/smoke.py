@@ -258,10 +258,9 @@ esac
     def test_external_workspace_attachment_and_panel(self):
         source = self.temp / "dwm-source"
         shutil.copytree(ROOT / "vendor/dwm", source)
-        for name in ("smart-gaps.patch", "external-workspace.patch", "native-panel.patch",
-                     "window-switcher.patch", "xresources.patch", "restart.patch", "pertag.patch"):
+        for name in (ROOT / "patches/series").read_text().splitlines():
             with (ROOT / "patches" / name).open() as patch:
-                subprocess.run(["patch", "-s", "-p1"], cwd=source, stdin=patch, check=True)
+                subprocess.run(["patch", "-s", "--fuzz=0", "-p1"], cwd=source, stdin=patch, check=True)
         subprocess.run(["python3", ROOT / "theme/render.py", source], check=True)
         for name in ("config.h", "wm-actions.h", "bar.h", "resources.h", "restart.h", "pertag.h"):
             shutil.copyfile(ROOT / name, source / name)

@@ -79,10 +79,22 @@ The network, Bluetooth, volume, and power pills open their own menus. Scroll on 
 | `theme/` | Shared palette, launcher, terminal, notifications and optional compositor |
 | `bin/` and `session` | Desktop controls, status bar, display hotplug and session startup |
 | `profiles/` | Opt-in hardware presets |
-| `install` and `packages-*.txt` | User deployment and package manifests |
+| `install`, `rebuild`, and `packages-*.txt` | User deployment, checked rebuilds, and package manifests |
 | `docs/`, `tests/`, and `media/` | Design decisions, validation and gallery |
 
-Change dwm window border, Rofi and Dunst colors in `theme/palette.json`. The bar’s Tokyo Night colors are in `config.h`, with Kitty’s palette in `theme/kitty.conf`. Edit `config.h` and keep `shortcuts.txt` in sync. Run `./build` and `python3 tests/smoke.py` before logging out and back in. [Tokyo Night for Kitty](https://github.com/folke/tokyonight.nvim/blob/main/extras/kitty/tokyonight_night.conf)
+Change dwm, Rofi and Dunst colors in `theme/palette.json`. Kitty's palette is in `theme/kitty.conf`. Keep [the keybind guide](docs/KEYBINDS.md) in sync when editing `config.h`. [Tokyo Night for Kitty](https://github.com/folke/tokyonight.nvim/blob/main/extras/kitty/tokyonight_night.conf)
+
+Run `./rebuild` from an X11 session to build in a temporary checkout and run the smoke and Xephyr tests. Run `./rebuild --apply` from the checkout installed as `dwm-session` to publish a passing build and save its preceding artifacts. Changes to binaries, Dunst and session scripts are fully loaded at your next normal login. [Test and rollback procedure](docs/QA.md#nested-x11-test-and-rollback)
+
+For a local dwm appearance override, add entries to `~/.Xresources`:
+
+```text
+dwm.gaps: 8
+dwm.font: JetBrainsMono Nerd Font:size=10
+dwm.selected.border: #7AA2F7
+```
+
+`dwm.gaps` accepts 0–48 pixels. Color groups are `normal`, `selected`, `bar`, `panel`, `idle`, `urgent`, `active`, and `clock`. Each accepts `foreground`, `background`, and `border` in `#RRGGBB` format. Press **Super+Shift+R** to re-execute the running dwm build with the new settings and retain open windows, tags and layouts. Single tags remember their layouts independently. Each monitor shares one layout state for its combined-tag views.
 
 Put overrides in `~/.config/dwm/host.sh` under the active XDG config directory. This local file is loaded after the profile and stays outside the repo.
 
@@ -100,7 +112,13 @@ The installer links the terminal theme and two-line zsh prompt under your XDG co
 
 The project picker lists Git repositories and worktrees under `DWM_PROJECTS_DIR`, including projects inside one level of organization folders. It defaults to `~/Projects`. Type part of a project name and press **Enter** to open Kitty in that project. Press **Esc** to dismiss the picker.
 
-When updating dwm, verify the new release against the upstream checksum, refresh `vendor/dwm` and the release record, test the patches against the new code, then build and use a local graphical login test before switching your daily session. [dwm upstream checksums](https://dl.suckless.org/dwm/sha256sums.txt)
+### Add a patch safely
+
+1. Use an isolated Git worktree. Copy `vendor/dwm` to a temporary directory and apply `patches/series` in order with `patch --forward --fuzz=0 -p1`.
+2. Copy the patched source, make one change, and create a unified diff with paths such as `a/dwm.c` and `b/dwm.c`. Add it to `patches/` and append its name to `patches/series`.
+3. Run `./rebuild`. Resolve rejected hunks in the temporary source and regenerate the patch. Commit one validated change at a time. Publish from the installed checkout only after Xephyr passes.
+
+When updating dwm, verify the new release against the upstream checksum, refresh `vendor/dwm` and the release record, and run the same patch and nested tests before switching your daily session. [dwm upstream checksums](https://dl.suckless.org/dwm/sha256sums.txt)
 
 ## Troubleshoot and roll back
 

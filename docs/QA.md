@@ -24,19 +24,19 @@ One previous dwm battery sample averaged 4.20 W over roughly four minutes. Deskt
 
 ## Nested X11 test and rollback
 
-From an X11 desktop, build in the **isolated candidate checkout** and run:
+From an X11 desktop, run `./rebuild` for an isolated build and the full test suite. To run the steps individually, work in the **isolated candidate checkout**:
 
 ```bash
 ./build
 python3 tests/smoke.py -v
-./tests/xephyr
+./tests/check-x11
 ```
 
-The runner uses a free display, private X authority and temporary XDG directories. It starts only the candidate dwm and checks its window-manager registration. Pass a foreground test command after `./tests/xephyr` to use the nested environment. Use test doubles for commands that access real audio, backlight, power or shared services. The production `session` launcher is for regular login.
+The runner uses a free display, private X authority and temporary XDG directories. It starts only the candidate dwm and checks its window-manager registration. The X11 suite checks resource fallbacks, in-place restart, and layout retention using XTEST keys. Pass a foreground test command after `./tests/xephyr` to use the nested environment. Use test doubles for commands that access real audio, backlight, power or shared services. The production `session` launcher is for regular login.
 
 If Xephyr is missing, the user can install it with `sudo pacman -Syu --needed xorg-server-xephyr`.
 
-Before publishing from the live checkout, make a private checkpoint of the clean source revision and its current artifacts. Save any uncommitted changes before following this procedure.
+`./rebuild --apply` saves an artifact checkpoint before replacing the binaries and configs. Record the source revision before moving it forward. To make the entire checkpoint manually, save any uncommitted changes and run:
 
 ```bash
 umask 077
