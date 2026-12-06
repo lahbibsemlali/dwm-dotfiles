@@ -6,6 +6,13 @@ The working migration reached a real Ly login on X11 after reboot. The baseline 
 
 One previous dwm battery sample averaged 4.20 W over roughly four minutes. Desktop process RSS summed to 275.7 MiB on the migration baseline and 311.3 MiB on the enhanced session with both monitors connected. RSS sums may count shared memory more than once. These were single observations under uncontrolled conditions. Collect a paired comparison before attributing changes to the desktop.
 
+## December 6, 2026 follow-up
+
+- Seven alternating launches of the deployed build and the candidate measured elapsed time from running `tests/xephyr` to EWMH window manager registration. The deployed build had a 475 ms median (311–558 ms). The candidate had a 485 ms median (315–492 ms). These timings include Xephyr startup and the runner's polling interval.
+- Read-only checks on the deployed X11 session confirmed Intel direct rendering and TearFree. The Xorg startup log still records a missing legacy i965 indirect GLX driver and a software fallback for indirect GLX. The current session log had three non-fatal xsecurelock `BadWindow` messages and none of the previously recorded Fontconfig, compositor-detection, or clipboard-conversion warnings. No configuration change was justified by these messages.
+- The user reported that the physical checks on the deployed build passed. The kernel journal also records previous `s2idle` entries and exits. The candidate was tested in Xephyr without triggering host locking or sleep.
+- The candidate rendered color emoji in a dwm title, Kitty and Dunst in Xephyr. Kitty's fallback log identified Noto Color Emoji. Arabic glyphs appeared in the title, but dwm's Xft rendering lacks Arabic shaping and bidirectional ordering. Rofi accepted the updated theme and round-tripped an Arabic and emoji entry.
+
 ## Repository checks
 
 | Check | Procedure |
