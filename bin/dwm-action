@@ -89,6 +89,13 @@ show_help() {
     exec "${picker[@]}" -i -p "$1" < "$2"
 }
 
+refresh_status() {
+    if [[ -p ${DWM_STATUS_REFRESH:-} ]]; then
+        # Bound the wait if the status process has exited.
+        timeout 0.2s dd of="$DWM_STATUS_REFRESH" conv=nocreat,notrunc status=none <<< '' 2>/dev/null || :
+    fi
+}
+
 audio() {
     local device=@DEFAULT_AUDIO_SINK@ value label percent "id=9910"
     local -a hints=()
@@ -102,6 +109,7 @@ audio() {
             id=9912
             ;;
     esac
+    if [[ $device == @DEFAULT_AUDIO_SINK@ ]]; then refresh_status; fi
     value=$(wpctl get-volume "$device")
     if [[ $device == @DEFAULT_AUDIO_SOURCE@ ]]; then
         label="Microphone on"
@@ -122,6 +130,7 @@ brightness() {
     if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then device+=(--device="$DWM_BACKLIGHT_DEVICE"); fi
     [[ $1 != brightness-down ]] || change=5%-
     brightnessctl "${device[@]}" --min-value=1 set "$change" >/dev/null
+    refresh_status
     raw=$(brightnessctl "${device[@]}" -m)
     IFS=, read -r _ _ _ value _ <<<"$raw"
     notify-send -a brightness -r 9911 -h "int:value:${value%\%}" "Brightness $value"

@@ -40,6 +40,7 @@ unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE HYPRCURSOR_THEME HYPRCURSOR_SI
 unset MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT NIXOS_OZONE_WL GDK_BACKEND SDL_VIDEODRIVER
 session_dir=$(mktemp -d "$XDG_RUNTIME_DIR/dwm-desktop.XXXXXX")
 export DWM_DISPLAY_STATE="$session_dir/displays"
+export DWM_STATUS_REFRESH="$session_dir/status.fifo"
 export COPYQ_SESSION_NAME=dwm
 export COPYQ_SETTINGS_PATH="$session_dir/copyq"
 export COPYQ_ITEM_DATA_PATH="$session_dir/clipboard"
@@ -109,6 +110,7 @@ if [[ ${DWM_COMPOSITOR:-0} == 1 ]]; then
         printf 'DWM_COMPOSITOR=1 requires the optional picom package.\n' >&2
     fi
 fi
+mkfifo -- "$DWM_STATUS_REFRESH"
 start dwm-status
 start "$root/.build/dwm"
 wm_pid=$!

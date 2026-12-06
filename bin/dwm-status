@@ -11,6 +11,10 @@ backlight=
 if [[ -n ${DWM_BACKLIGHT_DEVICE-} ]]; then backlight="/sys/class/backlight/$DWM_BACKLIGHT_DEVICE"; fi
 previous=
 warned=0
+refresh_fd=
+if [[ -p ${DWM_STATUS_REFRESH:-} ]]; then
+    exec {refresh_fd}<>"$DWM_STATUS_REFRESH"
+fi
 
 while :; do
     network=Offline
@@ -57,5 +61,14 @@ while :; do
         xsetroot -name "$current" || exit 1
         previous=$current
     fi
-    sleep 5
+    if [[ -n $refresh_fd ]]; then
+        # A newline wakes this poll. Consume pending key repeats in one update.
+        if IFS= read -r -t 5 -u "$refresh_fd"; then
+            while read -t 0 -u "$refresh_fd"; do
+                IFS= read -r -u "$refresh_fd"
+            done
+        fi
+    else
+        sleep 5
+    fi
 done
