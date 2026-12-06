@@ -138,6 +138,26 @@ class DesktopTests(unittest.TestCase):
             "-matching", "fuzzy",
         ])
 
+    def test_saved_wifi_picker_selects_wifi_by_uuid(self):
+        self.stub("nmcli", """case "$*" in
+    *" connection show") printf '%s\n' \
+        '11111111-1111-1111-1111-111111111111:802-11-wireless:Office:guest' \
+        '22222222-2222-2222-2222-222222222222:802-3-ethernet:Wired' \
+        '33333333-3333-3333-3333-333333333333:802-11-wireless:Guest' ;;
+    *) printf '%s\n' "$*" > "$_TEST_LOG" ;;
+esac
+""")
+        env = self.stub("rofi", 'cat > "$_TEST_MENU"\nif [ "$_TEST_CANCEL" = yes ]; then exit 1; fi\nprintf "1\\n"\n')
+        menu = self.temp / "wifi-menu"
+        env.update(_TEST_MENU=str(menu), _TEST_CANCEL="yes")
+        self.run_command("bin/dwm-action", "wifi-profiles", env=env)
+        self.assertFalse(self.log.exists())
+        env["_TEST_CANCEL"] = "no"
+        self.run_command("bin/dwm-action", "wifi-profiles", env=env)
+        self.assertEqual(menu.read_text().splitlines(), ["Office:guest", "Guest"])
+        self.assertEqual(self.log.read_text().strip(),
+                         "--wait 15 connection up uuid 33333333-3333-3333-3333-333333333333")
+
     def test_volume_feedback_passes_percentage_to_dunst(self):
         self.stub("wpctl", 'if [ "$1" = get-volume ]; then printf "Volume: 0.65\\n"; fi\n')
         env = self.stub("notify-send", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')

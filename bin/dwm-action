@@ -50,17 +50,46 @@ open_browser() {
 
 status_menu() {
     local choice
-    choice=$(printf '%s\n' Audio Wi-Fi Bluetooth Displays Notifications 'Night light' 'System monitor' \
+    choice=$(printf '%s\n' Audio Wi-Fi 'Saved Wi-Fi profiles' Bluetooth Displays Notifications 'Night light' 'System monitor' \
         | "${picker[@]}" -p Desktop) || return 0
     case "$choice" in
         Audio) exec pavucontrol ;;
         Wi-Fi) terminal --title Network nmtui ;;
+        'Saved Wi-Fi profiles') wifi_profiles ;;
         Bluetooth) exec blueman-manager ;;
         Displays) exec arandr ;;
         Notifications) notification_menu ;;
         'Night light') night_light ;;
         'System monitor') terminal --title 'System monitor' top ;;
     esac
+}
+
+wifi_profiles() {
+    local rows line selected output
+    local uuid_pattern='[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}'
+    local -a uuids=() labels=()
+
+    if ! rows=$(LC_ALL=C nmcli --terse --escape no --fields UUID,TYPE,NAME connection show); then
+        exec notify-send 'Wi-Fi' 'Could not read saved NetworkManager profiles.'
+    fi
+    while IFS= read -r line; do
+        if [[ $line =~ ^($uuid_pattern):802-11-wireless:(.+)$ ]]; then
+            uuids+=("${BASH_REMATCH[1]}")
+            labels+=("${BASH_REMATCH[3]}")
+        fi
+    done <<<"$rows"
+    if (( ${#uuids[@]} == 0 )); then
+        exec notify-send 'Wi-Fi' 'No saved Wi-Fi profiles. Use Network settings to add one.'
+    fi
+    selected=$(printf '%s\n' "${labels[@]}" |
+        "${picker[@]}" -i -format i -p 'Saved Wi-Fi') || return 0
+    if [[ ! $selected =~ ^(0|[1-9][0-9]{0,5})$ ]] || (( selected >= ${#uuids[@]} )); then
+        printf 'Wi-Fi picker returned an invalid selection.\n' >&2
+        return 1
+    fi
+    if ! output=$(nmcli --wait 15 connection up uuid "${uuids[selected]}" 2>&1); then
+        exec notify-send 'Wi-Fi connection failed' "$output"
+    fi
 }
 
 notification_menu() {
@@ -237,6 +266,7 @@ case "${1-}" in
         terminal nvim '+help index'
         ;;
     network) terminal --title Network nmtui ;;
+    wifi-profiles) wifi_profiles ;;
     bluetooth) exec blueman-manager ;;
     audio) exec pavucontrol ;;
     displays) exec arandr ;;
