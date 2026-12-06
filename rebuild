@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=$(dirname -- "$(realpath -- "$0")")
+cd -- "$root"
+
+if [[ $# -gt 1 || ( $# == 1 && $1 != --apply ) ]]; then
+    printf 'Usage: %s [--apply]\n' "${0##*/}" >&2
+    exit 2
+fi
+if [[ ${1-} == --apply && $(realpath -e -- "$HOME/.local/bin/dwm-session" 2>/dev/null) != "$root/session" ]]; then
+    printf 'This checkout is not linked as ~/.local/bin/dwm-session.\n' >&2
+    exit 1
+fi
+
+stage=$(mktemp -d)
+pending=
+checkpoint=
+phase='copying build inputs'
+published=()
+cleanup() {
+    local status=$? artifact
+    trap - EXIT
+    if (( status != 0 )); then
+        printf 'Rebuild failed while %s.\n' "$phase" >&2
+        for artifact in "${published[@]}"; do
+            mv -fT -- "$pending/old/$artifact" "$root/.build/$artifact" ||
+                printf 'Restore %s from %s/artifacts.\n' "$artifact" "$checkpoint" >&2
+        done
+    fi
+    if [[ -n $pending ]]; then rm -rf -- "$pending"; fi
+    rm -rf -- "$stage"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+# Copy current tracked and non-ignored files without touching this checkout's build output.
+git ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' file; do
+        if [[ -f $file || -L $file ]]; then printf '%s\0' "$file"; fi
+    done |
+    tar -c --null --no-recursion -T - | tar -x -C "$stage"
+
+phase='building the candidate'
+"$stage/build"
+phase='checking packages and generated configs'
+"$stage/preflight" --no-portal
+rofi -rasi-validate "$stage/.build/config/rofi.rasi"
+phase='running the smoke tests'
+python3 "$stage/tests/smoke.py" -q
+phase='testing the candidate in Xephyr'
+"$stage/tests/check-x11"
+
+if [[ ${1-} != --apply ]]; then
+    printf 'Candidate passed build, smoke, and Xephyr checks. Use --apply to publish.\n'
+    exit 0
+fi
+
+phase='backing up the deployed artifacts'
+exec 9>"$root/.build/rebuild.lock"
+flock -n 9
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dwm-dotfiles"
+mkdir -p -- "$state"
+checkpoint=$(mktemp -d "$state/rebuild.XXXXXX")
+pending=$(mktemp -d "$root/.build/.publish.XXXXXX")
+mkdir -p "$checkpoint/artifacts/config" "$pending/old/config" "$pending/new/config"
+artifacts=(dwm dwm-xkb dwm-display-watch config/rofi.rasi config/dunstrc config/kitty.conf)
+for artifact in "${artifacts[@]}"; do
+    cp -p -- "$root/.build/$artifact" "$checkpoint/artifacts/$artifact"
+    cp -p -- "$checkpoint/artifacts/$artifact" "$pending/old/$artifact"
+    cp -p -- "$stage/.build/$artifact" "$pending/new/$artifact"
+done
+printf 'Artifact backup: %s\n' "$checkpoint"
+
+phase='publishing the tested artifacts'
+for artifact in "${artifacts[@]}"; do
+    published+=("$artifact")
+    mv -fT -- "$pending/new/$artifact" "$root/.build/$artifact"
+done
+printf 'Published the validated build for your next dwm login.\n'
