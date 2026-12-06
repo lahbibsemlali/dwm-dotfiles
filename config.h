@@ -94,6 +94,7 @@ static const Key keys[] = {
     RUN(0, XF86XK_AudioPrev, "previous"),
     { MOD, XK_q, killclient, {0} },
     { MOD|ShiftMask, XK_q, quit, {0} },
+    { MOD|ShiftMask, XK_r, restart, {0} },
     { MOD|Mod1Mask, XK_w, togglebar, {0} },
     { MOD, XK_t, setlayout, {.v = &layouts[0]} },
     { MOD, XK_m, setlayout, {.v = &layouts[1]} },

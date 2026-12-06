@@ -4,7 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <X11/Xatom.h>
+#include <X11/keysym.h>
 #include <X11/Xlib.h>
+#include <X11/extensions/XTest.h>
 
 static Display *display;
 static Window root;
@@ -18,11 +21,32 @@ pause_for_wm(void)
 static Window
 open_window(void)
 {
+    const char title[] = "Nested window 😀";
     Window win = XCreateSimpleWindow(display, root, 200, 100, 120, 90, 0, 0, 0);
-    XStoreName(display, win, "Nested window 😀");
+    XChangeProperty(display, win, XInternAtom(display, "_NET_WM_NAME", False),
+                    XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,
+                    (const unsigned char *)title, sizeof title - 1);
     XMapWindow(display, win);
     XFlush(display);
     return win;
+}
+
+static void
+key(KeySym symbol, int shift)
+{
+    KeyCode super_key = XKeysymToKeycode(display, XK_Super_L);
+    KeyCode shift_key = XKeysymToKeycode(display, XK_Shift_L);
+    KeyCode keycode = XKeysymToKeycode(display, symbol);
+
+    XTestFakeKeyEvent(display, super_key, True, CurrentTime);
+    if (shift)
+        XTestFakeKeyEvent(display, shift_key, True, CurrentTime);
+    XTestFakeKeyEvent(display, keycode, True, CurrentTime);
+    XTestFakeKeyEvent(display, keycode, False, CurrentTime);
+    if (shift)
+        XTestFakeKeyEvent(display, shift_key, False, CurrentTime);
+    XTestFakeKeyEvent(display, super_key, False, CurrentTime);
+    XFlush(display);
 }
 
 static void
@@ -32,7 +56,8 @@ expect_x(Window win, int expected)
 
     for (int attempt = 0; attempt < 150; attempt++) {
         assert(XGetWindowAttributes(display, win, &attributes));
-        if (attributes.map_state == IsViewable && attributes.x == expected)
+        if (attributes.map_state == IsViewable &&
+            (expected < 0 ? attributes.x < 0 : attributes.x == expected))
             return;
         pause_for_wm();
     }
@@ -40,13 +65,51 @@ expect_x(Window win, int expected)
     exit(1);
 }
 
+static void
+set_gap(int gap)
+{
+    char path[4096];
+    FILE *file;
+    assert(snprintf(path, sizeof path, "%s/.Xresources", getenv("HOME")) < (int)sizeof path);
+    assert((file = fopen(path, "w")));
+    fprintf(file, "dwm.gaps: %d\n", gap);
+    assert(fclose(file) == 0);
+}
+
+static void
+test_restart(void)
+{
+    Window first = open_window(), second;
+    expect_x(first, 6);
+    key(XK_2, 1);
+    key(XK_1, 0);
+    expect_x(first, -1);
+    second = open_window();
+    expect_x(second, 6);
+    set_gap(19);
+    key(XK_r, 1);
+    expect_x(second, 19);
+    expect_x(first, -1);
+    key(XK_2, 0);
+    expect_x(first, 19);
+    expect_x(second, -1);
+    set_gap(14);
+    key(XK_r, 1);
+    expect_x(first, 14);
+    expect_x(second, -1);
+}
+
 int
 main(int argc, char **argv)
 {
-    assert(argc == 3 && strcmp(argv[1], "gaps") == 0);
     assert((display = XOpenDisplay(NULL)));
     root = DefaultRootWindow(display);
-    expect_x(open_window(), atoi(argv[2]));
+    if (argc == 3 && strcmp(argv[1], "gaps") == 0)
+        expect_x(open_window(), atoi(argv[2]));
+    else if (argc == 2 && strcmp(argv[1], "restart") == 0)
+        test_restart();
+    else
+        return 2;
     XCloseDisplay(display);
     return 0;
 }

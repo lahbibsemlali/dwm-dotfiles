@@ -43,5 +43,6 @@ Super + Shift + Print  Open OBS Studio
 Super + Shift + W      Choose a random local wallpaper
 Ctrl + Alt + L         Lock screen
 Super + Shift + E      Session menu
+Super + Shift + R      Restart dwm and reload Xresources
 Super + Shift + Q      Log out of dwm
 Super + H              This list

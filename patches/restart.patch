@@ -1,0 +1,51 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -194,6 +194,7 @@
+ static void resizeclient(Client *c, int x, int y, int w, int h);
+ static void resizemouse(const Arg *arg);
+ static void restack(Monitor *m);
++static void restart(const Arg *arg);
+ static void run(void);
+ static void scan(void);
+ static int sendevent(Client *c, Atom proto);
+@@ -273,6 +274,7 @@
+ #include "config.h"
+ #include "bar.h"
+ #include "resources.h"
++#include "restart.h"
+ 
+ /* compile-time check if all tags fit into an unsigned int bit array. */
+ struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
+@@ -998,6 +1000,7 @@
+ 		c->mon = selmon;
+ 		applyrules(c);
+ 	}
++	restoreclient(c);
+ 
+ 	if (c->x + WIDTH(c) > c->mon->wx + c->mon->ww)
+ 		c->x = c->mon->wx + c->mon->ww - WIDTH(c);
+@@ -1510,6 +1513,7 @@
+ 	lrpad = drw->fonts->h;
+ 	bh = drw->fonts->h + 14;
+ 	updategeom();
++	restoremonitors();
+ 	/* init atoms */
+ 	utf8string = XInternAtom(dpy, "UTF8_STRING", False);
+ 	wmatom[WMProtocols] = XInternAtom(dpy, "WM_PROTOCOLS", False);
+@@ -2115,6 +2119,8 @@
+ {
+ 	if (argc == 2 && !strcmp("-v", argv[1]))
+ 		die("dwm-"VERSION);
++	else if (argc == 3 && !strcmp("--resume", argv[1]))
++		readstate(argv[2]);
+ 	else if (argc != 1)
+ 		die("usage: dwm [-v]");
+ 	if (!setlocale(LC_CTYPE, "") || !XSupportsLocale())
+@@ -2129,6 +2135,7 @@
+ 		die("pledge");
+ #endif /* __OpenBSD__ */
+ 	scan();
++	finishrestore();
+ 	run();
+ 	cleanup();
+ 	XCloseDisplay(dpy);
