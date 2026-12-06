@@ -22,7 +22,7 @@ pause_for_wm(void)
 static Window
 open_window(void)
 {
-    const char title[] = "Nested window 😀";
+    const char title[] = "Nested window · العربية 😀";
     Window win = XCreateSimpleWindow(display, root, 200, 100, 120, 90, 0, 0, 0);
     XChangeProperty(display, win, XInternAtom(display, "_NET_WM_NAME", False),
                     XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,

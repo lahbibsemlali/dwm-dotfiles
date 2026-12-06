@@ -1,5 +1,5 @@
 configuration {
-    font: "Noto Sans 11";
+    font: "JetBrainsMono Nerd Font, Noto Sans, Noto Color Emoji 11";
     show-icons: true;
     icon-theme: "Adwaita";
     drun-display-format: "{name}";

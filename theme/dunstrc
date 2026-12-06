@@ -1,6 +1,6 @@
 [global]
     enable_posix_regex = true
-    font = Noto Sans 11
+    font = JetBrainsMono Nerd Font, Noto Sans, Noto Color Emoji 11
     width = (280, 344)
     height = (0, 180)
     origin = top-right

@@ -11,16 +11,18 @@ static const int lockfullscreen = 1;
 static const int refreshrate = 60;
 static const float mfact = 0.57;
 static const int nmaster = 1;
-static const char *fonts[] = { "Noto Sans:size=10", "JetBrainsMono Nerd Font:size=10" };
+static const char *fonts[] = {
+    "JetBrainsMono Nerd Font:size=10", "Noto Sans:size=10", "Noto Color Emoji:size=10",
+};
 static const char *colors[][3] = {
     [SchemeNorm] = { DWM_FOREGROUND, DWM_BACKGROUND, DWM_BORDER },
     [SchemeSel]  = { DWM_ACCENT_INK, DWM_ACCENT, DWM_ACCENT },
-    [SchemeBar] = { "#a9b1d6", "#1a1b26", "#292e42" },
-    [SchemePanel] = { "#c0caf5", "#24283b", "#24283b" },
-    [SchemePanelIdle] = { "#a9b1d6", "#24283b", "#24283b" },
-    [SchemePanelUrgent] = { "#ff899d", "#3b2639", "#3b2639" },
-    [SchemeBarActive] = { "#15161e", "#7aa2f7", "#7aa2f7" },
-    [SchemeBarClock] = { "#bb9af7", "#24283b", "#24283b" },
+    [SchemeBar] = { DWM_POPUP_MUTED, DWM_POPUP_BACKGROUND, DWM_POPUP_SUBTLE_BORDER },
+    [SchemePanel] = { DWM_POPUP_FOREGROUND, DWM_POPUP_SURFACE, DWM_POPUP_SURFACE },
+    [SchemePanelIdle] = { DWM_POPUP_MUTED, DWM_POPUP_SURFACE, DWM_POPUP_SURFACE },
+    [SchemePanelUrgent] = { DWM_POPUP_DANGER, DWM_POPUP_DANGER_SURFACE, DWM_POPUP_DANGER_SURFACE },
+    [SchemeBarActive] = { DWM_POPUP_ACCENT_INK, DWM_POPUP_ACCENT, DWM_POPUP_ACCENT },
+    [SchemeBarClock] = { DWM_POPUP_LAVENDER, DWM_POPUP_SURFACE, DWM_POPUP_SURFACE },
 };
 
 static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };

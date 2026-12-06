@@ -10,6 +10,7 @@
   "danger": "#FF9A98",
   "popup_background": "#1A1B26",
   "popup_surface": "#24283B",
+  "popup_subtle_border": "#292E42",
   "popup_border": "#414868",
   "popup_foreground": "#C0CAF5",
   "popup_muted": "#A9B1D6",
