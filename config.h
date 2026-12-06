@@ -2,7 +2,7 @@
 #include "palette.h"
 
 static const unsigned int borderpx = 1;
-static const int gappx = 6;
+static int gappx = 6;
 static const unsigned int snap = 24;
 static const int showbar = 1;
 static const int topbar = 1;
