@@ -1,5 +1,8 @@
 #include <fcntl.h>
 #include <limits.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 typedef struct {
     int x, y, w, h;
@@ -118,6 +121,11 @@ readstate(const char *descriptor)
             }
             if (i == saved.monitors) {
                 fclose(file);
+#ifdef __linux__
+                /* Linux names the process "exe" after re-executing /proc/self/exe. */
+                if (prctl(PR_SET_NAME, "dwm", 0L, 0L, 0L) < 0)
+                    perror("dwm: restore process name");
+#endif
                 return;
             }
         }
