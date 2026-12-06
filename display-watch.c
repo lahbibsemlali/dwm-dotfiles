@@ -22,10 +22,16 @@ watch_input(Display *display)
 }
 
 static void
-enable_tapping(void)
+configure_touchpad(void)
 {
+    const char *scroll = getenv("DWM_NATURAL_SCROLL");
+
     if (system("xinput set-prop \"$DWM_TOUCHPAD\" 'libinput Tapping Enabled' 1") != 0)
         fprintf(stderr, "dwm-display-watch: could not enable tap-to-click on %s\n",
+                getenv("DWM_TOUCHPAD"));
+    if (scroll && (scroll[0] == '0' || scroll[0] == '1') && scroll[1] == '\0' &&
+        system("xinput set-prop \"$DWM_TOUCHPAD\" 'libinput Natural Scrolling Enabled' \"$DWM_NATURAL_SCROLL\"") != 0)
+        fprintf(stderr, "dwm-display-watch: could not set natural scrolling on %s\n",
                 getenv("DWM_TOUCHPAD"));
 }
 
@@ -59,7 +65,7 @@ main(void)
     }
     XSync(display, False);
     if (touchpad && *touchpad)
-        enable_tapping();
+        configure_touchpad();
     (void)system("dwm-displays --hotplug");
 
     for (;;) {
@@ -76,7 +82,7 @@ main(void)
 
             XFreeEventData(display, &event.xcookie);
             if (flags & (XISlaveAdded | XIDeviceEnabled))
-                enable_tapping();
+                configure_touchpad();
         }
     }
 }
