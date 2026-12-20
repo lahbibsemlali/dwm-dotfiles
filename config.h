@@ -38,6 +38,7 @@ static const Rule rules[] = {
     { "copyq",          NULL, NULL, 0,       1, -1 },
     { "CopyQ",          NULL, NULL, 0,       1, -1 },
     { "dwm-scratch",    NULL, NULL, SCRATCHTAG, 1, -1 },
+    { "dwm-mits",       NULL, NULL, 0,          1, -1 },
 };
 
 static const Layout layouts[] = {
@@ -151,7 +152,10 @@ static const Button buttons[] = {
     { ClkPanelVolume, 0, Button3, spawn, {.v = (const char *[]){ "dwm-action", "mute", NULL }} },
     { ClkPanelVolume, 0, Button4, spawn, {.v = (const char *[]){ "dwm-action", "volume-up", NULL }} },
     { ClkPanelVolume, 0, Button5, spawn, {.v = (const char *[]){ "dwm-action", "volume-down", NULL }} },
+    { ClkPanelMic, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "mic-mute", NULL }} },
+    { ClkPanelDnd, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "dnd-toggle", NULL }} },
     { ClkPanelLayout, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "layout", NULL }} },
+    { ClkPanelMits, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "mits", NULL }} },
     { ClkPanelPower, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "power", NULL }} },
     { ClkClientWin, MOD, Button1, movemouse, {0} },
     { ClkClientWin, MOD, Button2, togglefloating, {0} },

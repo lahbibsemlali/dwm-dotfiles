@@ -71,11 +71,13 @@ __wrap_XGetWMHints(Display *display, Window window)
 }
 
 static void
-checkpanel(Monitor *m, unsigned int tags, int expect_battery, int expect_brightness, int expect_layout)
+checkpanel(Monitor *m, unsigned int tags, int expect_battery, int expect_brightness,
+           int expect_layout, int expect_mic, int expect_dnd, int expect_mits)
 {
     BarItem items[BarCapacity];
     unsigned int seen = 0;
-    int clock = 0, battery = 0, brightness = 0, layout = 0, volume = 0, power = 0;
+    int clock = 0, battery = 0, brightness = 0, layout = 0, mic = 0, dnd = 0, mits = 0;
+    int volume = 0, power = 0;
     size_t count = layoutbar(m, items);
 
     assert(count <= BarCapacity);
@@ -104,6 +106,18 @@ checkpanel(Monitor *m, unsigned int tags, int expect_battery, int expect_brightn
             assert(item->group == BarControls);
             layout++;
         }
+        if (item->click == ClkPanelMic) {
+            assert(item->group == BarControls && item->colors == SchemePanelUrgent);
+            mic++;
+        }
+        if (item->click == ClkPanelDnd) {
+            assert(item->group == BarControls && item->colors == SchemeBarClock);
+            dnd++;
+        }
+        if (item->click == ClkPanelMits && strstr(item->label, "1/3")) {
+            assert(item->group == BarControls);
+            mits++;
+        }
         if (item->click == ClkPanelVolume && strstr(item->label, "65%"))
             volume++;
         if (item->click == ClkPanelPower) {
@@ -113,6 +127,7 @@ checkpanel(Monitor *m, unsigned int tags, int expect_battery, int expect_brightn
     }
     assert(seen == tags && clock == 1 && battery == expect_battery && volume == 1 && power == 1);
     assert(brightness == expect_brightness && layout == expect_layout);
+    assert(mic == expect_mic && dnd == expect_dnd && mits == expect_mits);
 }
 
 int
@@ -154,11 +169,11 @@ main(void)
     assert(workspaceowner(dell, 1U) == mons && workspaceowner(dell, 2U) == mons);
     assert(workspaceowner(dell, SCRATCHTAG) == dell);
     lrpad = 16;
-    strcpy(stext, "Wi-Fi|VOL 65%|AC 91%|Thu 03 Dec  11:07|30%|AR");
-    checkpanel(mons, TAGMASK & ~4U, 1, 1, 1);
-    checkpanel(dell, 4U, 1, 1, 1);
+    strcpy(stext, "Wi-Fi|VOL 65%|AC 91%|Thu 03 Dec  11:07|30%|AR|MIC,DND|1/3");
+    checkpanel(mons, TAGMASK & ~4U, 1, 1, 1, 1, 1, 1);
+    checkpanel(dell, 4U, 1, 1, 1, 1, 1, 1);
     strcpy(stext, "LAN|VOL 65%||Thu 03 Dec  11:07");
-    checkpanel(dell, 4U, 0, 0, 0);
+    checkpanel(dell, 4U, 0, 0, 0, 0, 0, 0);
 
     external.mon = dell;
     assert(windowviewtag(&external) == 0);

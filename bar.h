@@ -3,7 +3,7 @@
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
 
-enum { BarEdge = 8, BarGap = 8, BarPad = 4, BarInset = 5, BarCapacity = LENGTH(tags) + 12 };
+enum { BarEdge = 8, BarGap = 8, BarPad = 4, BarInset = 5, BarCapacity = LENGTH(tags) + 16 };
 enum { BarSingle, BarWorkspaces, BarControls, BarGroupCount };
 
 typedef struct {
@@ -114,15 +114,22 @@ addbaritem(BarItem **end, int x, int width, int colors, int group, unsigned int 
 }
 
 static void
-rightbaritem(BarItem **end, int *right, int left, unsigned int click, const char *label)
+rightbaritem_colored(BarItem **end, int *right, int left, int colors, unsigned int click,
+                     const char *label)
 {
     int width = TEXTW(label);
 
     if (*right - width < left + BarGap)
         return;
     *right -= width;
-    addbaritem(end, *right, width, SchemePanel, BarControls, click, 0, label);
+    addbaritem(end, *right, width, colors, BarControls, click, 0, label);
     *right -= 2;
+}
+
+static void
+rightbaritem(BarItem **end, int *right, int left, unsigned int click, const char *label)
+{
+    rightbaritem_colored(end, right, left, SchemePanel, click, label);
 }
 
 static size_t
@@ -134,7 +141,7 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     int width, clockx, titleend;
     char status[sizeof stext], label[64];
     char clocklabel[sizeof stext + 8];
-    char *values[] = { "", "", "", "--:--", "", "" };
+    char *values[] = { "", "", "", "--:--", "", "", "", "" };
     char *field, *separator;
     Client *c;
 
@@ -188,6 +195,10 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     else
         snprintf(label, sizeof label, "%s", strcmp(values[1], "Mute") == 0 ? "󰝟" : "󰕾");
     rightbaritem(&end, &right, left, ClkPanelVolume, label);
+    if (strstr(values[6], "MIC"))
+        rightbaritem_colored(&end, &right, left, SchemePanelUrgent, ClkPanelMic, "󰍭");
+    if (strstr(values[6], "DND"))
+        rightbaritem_colored(&end, &right, left, SchemeBarClock, ClkPanelDnd, "󰂛");
     snprintf(label, sizeof label, "%s", strcmp(values[0], "Wi-Fi") == 0 ? "󰤨" :
              strcmp(values[0], "LAN") == 0 ? "󰈀" : "󰤭");
     rightbaritem(&end, &right, left, ClkPanelNetwork, label);
@@ -205,6 +216,10 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     if (*values[5]) {
         snprintf(label, sizeof label, "󰌌  %.8s", values[5]);
         rightbaritem(&end, &right, left, ClkPanelLayout, label);
+    }
+    if (*values[7]) {
+        snprintf(label, sizeof label, "󰓎  %.12s", values[7]);
+        rightbaritem(&end, &right, left, ClkPanelMits, label);
     }
 
     titleend = right;

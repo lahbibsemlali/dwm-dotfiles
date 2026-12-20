@@ -56,7 +56,7 @@ status_menu() {
         Audio) exec pavucontrol ;;
         Wi-Fi) terminal --title Network nmtui ;;
         'Saved Wi-Fi profiles') wifi_profiles ;;
-        Bluetooth) exec blueman-manager ;;
+        Bluetooth) bluetooth_menu ;;
         Displays) exec arandr ;;
         Notifications) notification_menu ;;
         'Night light') night_light ;;
@@ -98,8 +98,108 @@ notification_menu() {
         | "${picker[@]}" -p Notifications) || return 0
     case "$choice" in
         'Show last notification') exec dunstctl history-pop ;;
-        'Toggle Do Not Disturb') exec dunstctl set-paused toggle ;;
+        'Toggle Do Not Disturb')
+            dunstctl set-paused toggle
+            refresh_status
+            ;;
     esac
+}
+
+bluetooth_menu() {
+    local powered=0 line mac name selected action output
+    local mac_pattern='([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}'
+    local -A connected=()
+    local -a actions=() labels=()
+
+    if command -v bluetoothctl >/dev/null 2>&1; then
+        if LC_ALL=C bluetoothctl show 2>/dev/null | grep -Fq 'Powered: yes'; then
+            powered=1
+        fi
+        if (( powered )); then
+            while IFS= read -r line; do
+                if [[ $line =~ ^Device[[:space:]]+($mac_pattern)[[:space:]]+(.+)$ ]]; then
+                    connected["${BASH_REMATCH[1]}"]=1
+                fi
+            done < <(LC_ALL=C bluetoothctl devices Connected 2>/dev/null || :)
+            while IFS= read -r line; do
+                if [[ $line =~ ^Device[[:space:]]+($mac_pattern)[[:space:]]+(.+)$ ]]; then
+                    mac=${BASH_REMATCH[1]}
+                    name=${BASH_REMATCH[3]}
+                    if [[ -n ${connected[$mac]-} ]]; then
+                        actions+=("disconnect|$mac|$name")
+                        labels+=("● $name (Connected)")
+                    else
+                        actions+=("connect|$mac|$name")
+                        labels+=("○ $name")
+                    fi
+                fi
+            done < <(LC_ALL=C bluetoothctl devices Paired 2>/dev/null || :)
+            actions+=("power|off|")
+            labels+=("Power off Bluetooth")
+        else
+            actions+=("power|on|")
+            labels+=("Power on Bluetooth")
+        fi
+    fi
+    actions+=("manager||")
+    labels+=("Open Bluetooth manager")
+
+    selected=$(printf '%s\n' "${labels[@]}" |
+        "${picker[@]}" -i -format i -p Bluetooth) || return 0
+    if [[ ! $selected =~ ^(0|[1-9][0-9]{0,5})$ ]] || (( selected >= ${#actions[@]} )); then
+        printf 'Bluetooth picker returned an invalid selection.\n' >&2
+        return 1
+    fi
+    IFS='|' read -r action mac name <<<"${actions[selected]}"
+    case "$action" in
+        connect)
+            if output=$(bluetoothctl connect "$mac" 2>&1); then
+                notify-send 'Bluetooth' "Connected to $name"
+            else
+                notify-send 'Bluetooth connection failed' "$output"
+            fi
+            ;;
+        disconnect)
+            if output=$(bluetoothctl disconnect "$mac" 2>&1); then
+                notify-send 'Bluetooth' "Disconnected from $name"
+            else
+                notify-send 'Bluetooth disconnect failed' "$output"
+            fi
+            ;;
+        power)
+            if output=$(bluetoothctl power "$mac" 2>&1); then
+                notify-send 'Bluetooth' "Bluetooth powered $mac"
+            else
+                notify-send 'Bluetooth failed' "$output"
+            fi
+            ;;
+        manager) exec blueman-manager ;;
+    esac
+}
+
+open_mits() {
+    local mits_cmd=${DWM_MITS_CMD:-}
+    local user_config="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
+    local -a layers=()
+
+    if [[ -z $mits_cmd ]]; then
+        if command -v mits >/dev/null 2>&1; then
+            mits_cmd=$(command -v mits)
+        elif [[ -x "${DWM_PROJECTS_DIR:-$HOME/github}/MITs/.venv/bin/mits" ]]; then
+            mits_cmd="${DWM_PROJECTS_DIR:-$HOME/github}/MITs/.venv/bin/mits"
+        elif [[ -x "$HOME/github/MITs/.venv/bin/mits" ]]; then
+            mits_cmd="$HOME/github/MITs/.venv/bin/mits"
+        fi
+    fi
+    if [[ -z $mits_cmd || ! -x $mits_cmd ]]; then
+        exec notify-send 'MITs' 'Install mits-cli or set DWM_MITS_CMD.'
+    fi
+    if [[ -r $user_config ]]; then layers+=(--config "$user_config"); fi
+    kitty "${layers[@]}" --config "$root/.build/config/kitty.conf" \
+        --class dwm-mits --title MITs \
+        --override remember_window_size=no --override initial_window_width=100c \
+        --override initial_window_height=30c "$mits_cmd"
+    refresh_status
 }
 
 night_light() {
@@ -138,7 +238,7 @@ audio() {
             id=9912
             ;;
     esac
-    if [[ $device == @DEFAULT_AUDIO_SINK@ ]]; then refresh_status; fi
+    refresh_status
     value=$(wpctl get-volume "$device")
     if [[ $device == @DEFAULT_AUDIO_SOURCE@ ]]; then
         label="Microphone on"
@@ -273,7 +373,13 @@ case "${1-}" in
         ;;
     network) terminal --title Network nmtui ;;
     wifi-profiles) wifi_profiles ;;
-    bluetooth) exec blueman-manager ;;
+    bluetooth) bluetooth_menu ;;
+    bluetooth-manager) exec blueman-manager ;;
+    mits) open_mits ;;
+    dnd-toggle)
+        dunstctl set-paused toggle
+        refresh_status
+        ;;
     audio) exec pavucontrol ;;
     displays) exec arandr ;;
     status-menu) status_menu ;;

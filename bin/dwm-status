@@ -17,6 +17,9 @@ else
 fi
 previous=
 warned=0
+mits_data=${MITS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/mits/data.json}
+mits_cache_key=
+mits_cache_val=
 refresh_fd=
 if [[ -p ${DWM_STATUS_REFRESH:-} ]]; then
     exec {refresh_fd}<>"$DWM_STATUS_REFRESH"
@@ -66,14 +69,61 @@ while :; do
        (( maximum > 0 )); then
         brightness="$(( (100 * level + maximum / 2) / maximum ))%"
     fi
+    flags=
+    if read -r _ _ mic_mute < <(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null) &&
+       [[ ${mic_mute-} == '[MUTED]' ]]; then
+        flags=MIC
+    fi
+    if command -v dunstctl >/dev/null 2>&1 && [[ $(dunstctl is-paused 2>/dev/null || :) == true ]]; then
+        flags=${flags:+$flags,}DND
+    fi
     layout=
     if command -v dwm-xkb >/dev/null 2>&1; then
         layout=$(dwm-xkb get 2>/dev/null) || layout=
     fi
+    mits=
+    if [[ -r $mits_data ]]; then
+        printf -v today '%(%Y-%m-%d)T' -1
+        mits_mtime=$(stat -c %Y "$mits_data" 2>/dev/null || :)
+        mits_key="$today:$mits_mtime"
+        if [[ $mits_key != "$mits_cache_key" ]]; then
+            mits_cache_val=$(python3 -c '
+import json, os, sys
+path, today = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except Exception:
+    sys.exit(0)
+tasks = data.get("tasks", [])
+archive = data.get("archive", [])
+open_mits = sum(1 for t in tasks if t.get("is_mit") and not t.get("done"))
+done_today = sum(
+    1 for t in tasks + archive
+    if t.get("is_mit") and t.get("done") and t.get("completed_at") == today
+)
+total = open_mits + done_today
+if total == 0:
+    try:
+        total = max(1, int(os.environ.get("MITS_MIT_LIMIT", "3")))
+    except ValueError:
+        total = 3
+print(f"{done_today}/{total}")
+' "$mits_data" "$today" 2>/dev/null || :)
+            mits_cache_key=$mits_key
+        fi
+        mits=$mits_cache_val
+    else
+        mits_cache_key=
+        mits_cache_val=
+    fi
     printf -v clock '%(%a %d %b  %H:%M)T' -1
     # xsetroot writes WM_NAME as an X11 STRING property. Keep it ASCII.
     current="$network|$audio|$charge|$clock|$brightness"
-    if [[ -n $layout ]]; then
+    if [[ -n $mits ]]; then
+        current+="|$layout|$flags|$mits"
+    elif [[ -n $flags ]]; then
+        current+="|$layout|$flags"
+    elif [[ -n $layout ]]; then
         current+="|$layout"
     fi
     if [[ $previous != "$current" ]]; then

@@ -209,6 +209,8 @@ fi
 
     def test_status_uses_ascii_for_x11_string(self):
         self.stub("wpctl", 'printf "Volume: 0.65\\n"\n')
+        self.stub("dunstctl", 'printf "false\\n"\n')
+        self.stub("dwm-xkb", "exit 1\n")
         env = self.stub("xsetroot", 'printf "%s" "$2" > "$_TEST_LOG"\nexit 1\n')
         battery = self.temp / "battery"
         battery.mkdir()
@@ -216,6 +218,7 @@ fi
         (battery / "status").write_text("Charging\n")
         env["DWM_BATTERY_SYSFS"] = str(battery)
         env["DWM_BACKLIGHT_DEVICE"] = "no-such-dwm-test-backlight"
+        env["MITS_DATA"] = str(self.temp / "no-mits.json")
         self.run_command("bin/dwm-status", expect=1, env=env)
         status = self.log.read_bytes()
         self.assertTrue(status.isascii())
@@ -226,6 +229,7 @@ fi
         layout = self.temp / "layout"
         layout.write_text("EN\n")
         self.stub("wpctl", 'printf "Volume: 0.50\\n"\n')
+        self.stub("dunstctl", 'printf "false\\n"\n')
         self.stub("dwm-xkb", '''case "$1" in
     get) cat "$_TEST_LAYOUT" ;;
     toggle) printf 'AR\\n' > "$_TEST_LAYOUT" ;;
@@ -237,7 +241,8 @@ esac
         os.mkfifo(refresh)
         env.update(DWM_STATUS_REFRESH=str(refresh), _TEST_LAYOUT=str(layout),
                    DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
-                   DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight")
+                   DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight",
+                   MITS_DATA=str(self.temp / "no-mits.json"))
 
         def expect_status(text):
             deadline = time.monotonic() + 2
@@ -255,6 +260,95 @@ esac
             finally:
                 status.terminate()
                 status.wait(timeout=2)
+
+    def test_status_shows_mic_mute_dnd_and_mits_progress(self):
+        today = time.strftime("%Y-%m-%d")
+        mits_file = self.temp / "mits.json"
+        mits_file.write_text(json.dumps({
+            "tasks": [
+                {"is_mit": True, "done": True, "completed_at": today},
+                {"is_mit": True, "done": False, "completed_at": None},
+                {"is_mit": True, "done": False, "completed_at": None},
+            ],
+            "archive": [],
+        }))
+        paused = self.temp / "paused"
+        paused.write_text("true\n")
+        self.stub("wpctl", '''if [ "$2" = "@DEFAULT_AUDIO_SOURCE@" ]; then
+    printf "Volume: 1.00 [MUTED]\\n"
+else
+    printf "Volume: 0.60\\n"
+fi
+''')
+        self.stub("dunstctl", '''case "$1" in
+    is-paused) cat "$_TEST_PAUSED" ;;
+    set-paused) printf 'false\\n' > "$_TEST_PAUSED" ;;
+esac
+''')
+        self.stub("dwm-xkb", 'printf "EN\\n"\n')
+        env = self.stub("xsetroot", 'printf "%s\\n" "$2" >> "$_TEST_LOG"\n')
+        refresh = self.temp / "status.fifo"
+        os.mkfifo(refresh)
+        env.update(DWM_STATUS_REFRESH=str(refresh), _TEST_PAUSED=str(paused),
+                   DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
+                   DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight",
+                   MITS_DATA=str(mits_file))
+
+        def expect_status(text):
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if self.log.exists() and text in self.log.read_text():
+                    return
+                time.sleep(0.02)
+            self.fail(f"Status did not show {text} within two seconds")
+
+        with subprocess.Popen([ROOT / "bin/dwm-status"], env=env) as status:
+            try:
+                expect_status("|EN|MIC,DND|1/3\n")
+                self.run_command("bin/dwm-action", "dnd-toggle", env=env)
+                expect_status("|EN|MIC|1/3\n")
+            finally:
+                status.terminate()
+                status.wait(timeout=2)
+
+    def test_bluetooth_picker_connects_and_disconnects_paired_devices(self):
+        self.stub("bluetoothctl", '''case "$*" in
+    "show") printf 'Controller 00:11:22:33:44:55\\n\\tPowered: yes\\n' ;;
+    "devices Connected") printf 'Device AA:BB:CC:DD:EE:01 Sony WH-1000XM5\\n' ;;
+    "devices Paired")
+        printf 'Device AA:BB:CC:DD:EE:01 Sony WH-1000XM5\\n'
+        printf 'Device AA:BB:CC:DD:EE:02 Keychron K2\\n' ;;
+    *) printf '%s\\n' "$*" > "$_TEST_LOG" ;;
+esac
+''')
+        self.stub("notify-send", "exit 0\n")
+        env = self.stub("rofi", 'cat > "$_TEST_MENU"\nprintf "%s\\n" "$_TEST_CHOICE"\n')
+        menu = self.temp / "bt-menu"
+        env.update(_TEST_MENU=str(menu), _TEST_CHOICE="0")
+        self.run_command("bin/dwm-action", "bluetooth", env=env)
+        self.assertEqual(menu.read_text().splitlines(), [
+            "● Sony WH-1000XM5 (Connected)",
+            "○ Keychron K2",
+            "Power off Bluetooth",
+            "Open Bluetooth manager",
+        ])
+        self.assertEqual(self.log.read_text().strip(), "disconnect AA:BB:CC:DD:EE:01")
+
+        env["_TEST_CHOICE"] = "1"
+        self.run_command("bin/dwm-action", "bluetooth", env=env)
+        self.assertEqual(self.log.read_text().strip(), "connect AA:BB:CC:DD:EE:02")
+
+    def test_mits_action_launches_floating_kitty(self):
+        fake_mits = self.temp / "mits"
+        fake_mits.write_text("#!/bin/sh\nexit 0\n")
+        fake_mits.chmod(0o700)
+        env = self.stub("kitty", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        env["DWM_MITS_CMD"] = str(fake_mits)
+        self.run_command("bin/dwm-action", "mits", env=env)
+        args = self.log.read_text().splitlines()
+        self.assertIn("--class", args)
+        self.assertEqual(args[args.index("--class") + 1], "dwm-mits")
+        self.assertEqual(args[-1], str(fake_mits))
 
     def test_volume_action_refreshes_status_before_periodic_poll(self):
         volume = self.temp / "volume"

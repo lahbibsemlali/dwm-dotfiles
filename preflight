@@ -9,7 +9,7 @@ fi
 for command in kitty thunar rofi copyq maim xclip xsecurelock xss-lock \
                dunst dunstctl notify-send xset xsetroot setxkbmap xrdb xrandr arandr feh xprop xinput \
                wpctl brightnessctl dbus-update-activation-environment fc-match \
-               xdg-user-dir rofimoji playerctl nmtui blueman-manager pavucontrol flock; do
+               xdg-user-dir rofimoji playerctl nmtui bluetoothctl blueman-manager pavucontrol flock; do
     if ! command -v "$command" >/dev/null; then
         printf 'Missing command: %s\n' "$command" >&2
         missing=1
