@@ -29,16 +29,17 @@ static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
 #define SCRATCHTAG (1U << 9)
 static const unsigned int primarytags = (1U << 0) | (1U << 1);
 static const Rule rules[] = {
-    /* class (or substring), instance, title, tag mask, floating, monitor */
-    { "Brave",          NULL, NULL, 1U << 1, 0, 0 },
-    { "brave-origin",   NULL, NULL, 1U << 1, 0, 0 },
-    { "Pavucontrol",    NULL, NULL, 0,       1, -1 },
-    { "pavucontrol",    NULL, NULL, 0,       1, -1 },
-    { "Blueman",        NULL, NULL, 0,       1, -1 },
-    { "copyq",          NULL, NULL, 0,       1, -1 },
-    { "CopyQ",          NULL, NULL, 0,       1, -1 },
-    { "dwm-scratch",    NULL, NULL, SCRATCHTAG, 1, -1 },
-    { "dwm-mits",       NULL, NULL, 0,          1, -1 },
+    /* class (or substring), instance, title, tag mask, floating, isterminal, noswallow, monitor */
+    { "kitty",          NULL, NULL, 0,          0, 1, 0, -1 },
+    { "Brave",          NULL, NULL, 1U << 1,    0, 0, 1,  0 },
+    { "brave-origin",   NULL, NULL, 1U << 1,    0, 0, 1,  0 },
+    { "Pavucontrol",    NULL, NULL, 0,          1, 0, 1, -1 },
+    { "pavucontrol",    NULL, NULL, 0,          1, 0, 1, -1 },
+    { "Blueman",        NULL, NULL, 0,          1, 0, 1, -1 },
+    { "copyq",          NULL, NULL, 0,          1, 0, 1, -1 },
+    { "CopyQ",          NULL, NULL, 0,          1, 0, 1, -1 },
+    { "dwm-scratch",    NULL, NULL, SCRATCHTAG, 1, 1, 0, -1 },
+    { "dwm-mits",       NULL, NULL, 0,          1, 0, 1, -1 },
 };
 
 static const Layout layouts[] = {
@@ -78,6 +79,8 @@ static const Key keys[] = {
     RUN(MOD|Mod1Mask, XK_d, "status-menu"),
     RUN(MOD|Mod1Mask, XK_m, "displays"),
     RUN(MOD|Mod1Mask, XK_l, "night-light"),
+    RUN(MOD|Mod1Mask, XK_c, "caffeine"),
+    RUN(MOD|ShiftMask, XK_t, "mits-add"),
     RUN(MOD|ShiftMask, XK_n, "notifications"),
     RUN(MOD|ShiftMask, XK_e, "power"),
     RUN(MOD|ShiftMask, XK_w, "wallpaper"),
@@ -154,8 +157,10 @@ static const Button buttons[] = {
     { ClkPanelVolume, 0, Button5, spawn, {.v = (const char *[]){ "dwm-action", "volume-down", NULL }} },
     { ClkPanelMic, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "mic-mute", NULL }} },
     { ClkPanelDnd, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "dnd-toggle", NULL }} },
+    { ClkPanelCaffeine, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "caffeine", NULL }} },
     { ClkPanelLayout, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "layout", NULL }} },
     { ClkPanelMits, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "mits", NULL }} },
+    { ClkPanelMits, 0, Button3, spawn, {.v = (const char *[]){ "dwm-action", "mits-add", NULL }} },
     { ClkPanelPower, 0, Button1, spawn, {.v = (const char *[]){ "dwm-action", "power", NULL }} },
     { ClkClientWin, MOD, Button1, movemouse, {0} },
     { ClkClientWin, MOD, Button2, togglefloating, {0} },

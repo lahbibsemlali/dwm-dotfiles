@@ -1,10 +1,13 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <X11/keysym.h>
@@ -323,6 +326,118 @@ test_xkb_osd(void)
     assert(attrs.map_state == IsUnmapped);
 }
 
+static void
+test_fakefullscreen(void)
+{
+    Window first = open_window(), second = open_window();
+    XWindowAttributes before, after;
+    Atom wm_state = XInternAtom(display, "_NET_WM_STATE", False);
+    Atom wm_fs = XInternAtom(display, "_NET_WM_STATE_FULLSCREEN", False);
+    XEvent ev = {0};
+
+    expect_x(second, 6);
+    assert(XGetWindowAttributes(display, second, &before));
+
+    ev.xclient.type = ClientMessage;
+    ev.xclient.window = second;
+    ev.xclient.message_type = wm_state;
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = 1; /* _NET_WM_STATE_ADD */
+    ev.xclient.data.l[1] = (long)wm_fs;
+    XSendEvent(display, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+    XFlush(display);
+
+    /* Wait for _NET_WM_STATE_FULLSCREEN property while staying in its tile. */
+    int has_fs = 0;
+    for (int attempt = 0; attempt < 150 && !has_fs; attempt++) {
+        Atom actual_type = None;
+        int actual_format = 0;
+        unsigned long count = 0, remaining = 0;
+        unsigned char *data = NULL;
+        if (XGetWindowProperty(display, second, wm_state, 0, 4, False, XA_ATOM,
+                               &actual_type, &actual_format, &count, &remaining,
+                               &data) == Success && data) {
+            for (unsigned long i = 0; i < count; i++)
+                if (((Atom *)data)[i] == wm_fs)
+                    has_fs = 1;
+            XFree(data);
+        }
+        if (!has_fs)
+            pause_for_wm();
+    }
+    assert(has_fs);
+    assert(XGetWindowAttributes(display, second, &after));
+    assert(after.x == before.x && after.y == before.y &&
+           after.width == before.width && after.height == before.height);
+
+    /* Super+Shift+F still upgrades cleanly to real fullscreen covering the screen. */
+    key(XK_f, Shift);
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XGetWindowAttributes(display, second, &after));
+        if (after.x == 0 && after.y == 0 &&
+            after.width == DisplayWidth(display, DefaultScreen(display)))
+            break;
+        pause_for_wm();
+    }
+    assert(after.x == 0 && after.y == 0);
+    assert(after.width == DisplayWidth(display, DefaultScreen(display)));
+    (void)first;
+}
+
+static void
+test_swallow(void)
+{
+    Window term = XCreateSimpleWindow(display, root, 200, 100, 120, 90, 0, 0, 0);
+    XClassHint hint = { .res_name = "kitty", .res_class = "kitty" };
+    XWindowAttributes attrs;
+    pid_t child;
+
+    XSetClassHint(display, term, &hint);
+    set_title(term, "kitty");
+    XMapWindow(display, term);
+    XFlush(display);
+    expect_x(term, 6);
+
+    child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        Display *cdpy = XOpenDisplay(NULL);
+        Window croot, cwin;
+        XClassHint chint = { .res_name = "mpv", .res_class = "mpv" };
+        if (!cdpy)
+            _exit(1);
+        croot = DefaultRootWindow(cdpy);
+        cwin = XCreateSimpleWindow(cdpy, croot, 200, 100, 120, 90, 0, 0, 0);
+        XSetClassHint(cdpy, cwin, &chint);
+        XMapWindow(cdpy, cwin);
+        XFlush(cdpy);
+        pause();
+        XCloseDisplay(cdpy);
+        _exit(0);
+    }
+
+    /* Terminal window should be unmapped (swallowed) once the child GUI window maps. */
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XGetWindowAttributes(display, term, &attrs));
+        if (attrs.map_state == IsUnmapped)
+            break;
+        pause_for_wm();
+    }
+    assert(attrs.map_state == IsUnmapped);
+
+    /* Killing the child GUI app should unswallow and restore the terminal cleanly. */
+    kill(child, SIGTERM);
+    waitpid(child, NULL, 0);
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XGetWindowAttributes(display, term, &attrs));
+        if (attrs.map_state == IsViewable && attrs.x == 6)
+            return;
+        pause_for_wm();
+    }
+    fprintf(stderr, "Terminal did not unswallow after child exited\n");
+    exit(1);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -340,6 +455,10 @@ main(int argc, char **argv)
         test_arabic_title();
     else if (argc == 2 && strcmp(argv[1], "xkb-osd") == 0)
         test_xkb_osd();
+    else if (argc == 2 && strcmp(argv[1], "fakefullscreen") == 0)
+        test_fakefullscreen();
+    else if (argc == 2 && strcmp(argv[1], "swallow") == 0)
+        test_swallow();
     else
         return 2;
     XCloseDisplay(display);

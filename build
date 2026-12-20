@@ -10,7 +10,7 @@ while IFS= read -r patchname; do
     patch --batch --forward --fuzz=0 -d "$work/dwm-source" -p1 < "patches/$patchname"
 done < patches/series
 python3 theme/render.py "$work/config"
-cp -- config.h wm-actions.h bar.h resources.h restart.h pertag.h "$work/config/palette.h" "$work/dwm-source/"
+cp -- config.h wm-actions.h bar.h resources.h restart.h pertag.h swallow.h "$work/config/palette.h" "$work/dwm-source/"
 make -C "$work/dwm-source" X11INC=/usr/include X11LIB=/usr/lib
 cc -std=c11 -O2 -Wall -Wextra -Werror -o "$work/dwm-xkb" xkb.c -lxkbfile -lX11
 # shellcheck disable=SC2046

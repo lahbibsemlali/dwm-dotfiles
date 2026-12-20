@@ -36,12 +36,14 @@ Super + comma / slash  Focus previous / next monitor
 Super + Shift + comma / slash   Send window to previous / next monitor
 Super + Alt + M        Display settings
 Super + Alt + E        Network settings
-Super + Alt + B        Bluetooth settings
+Super + Alt + B        Bluetooth quick-connect menu
 Super + Alt + A        Audio settings
 Super + Alt + D        Desktop controls (or click the status text)
 Super + Alt + L        Night light (optional Gammastep)
+Super + Alt + C        Toggle Caffeine (pause auto-lock & screen blanking)
 Super + Alt + W        Toggle the bar
 Super + Alt + N        Neovim shortcuts
+Super + Shift + T      Quick-capture a task to MITs (or right-click MITs in bar)
 Super + V              Clipboard history
 Super + Shift + N      Notification history and Do Not Disturb
 Super + period         Emoji picker

@@ -218,6 +218,7 @@ fi
         (battery / "status").write_text("Charging\n")
         env["DWM_BATTERY_SYSFS"] = str(battery)
         env["DWM_BACKLIGHT_DEVICE"] = "no-such-dwm-test-backlight"
+        env["DWM_CAFFEINE_FILE"] = str(self.temp / "no-caffeine")
         env["MITS_DATA"] = str(self.temp / "no-mits.json")
         self.run_command("bin/dwm-status", expect=1, env=env)
         status = self.log.read_bytes()
@@ -242,6 +243,7 @@ esac
         env.update(DWM_STATUS_REFRESH=str(refresh), _TEST_LAYOUT=str(layout),
                    DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
                    DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight",
+                   DWM_CAFFEINE_FILE=str(self.temp / "no-caffeine"),
                    MITS_DATA=str(self.temp / "no-mits.json"))
 
         def expect_status(text):
@@ -292,6 +294,7 @@ esac
         env.update(DWM_STATUS_REFRESH=str(refresh), _TEST_PAUSED=str(paused),
                    DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
                    DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight",
+                   DWM_CAFFEINE_FILE=str(self.temp / "no-caffeine"),
                    MITS_DATA=str(mits_file))
 
         def expect_status(text):
@@ -375,6 +378,61 @@ esac
             "--config", str(local_override),
         ])
 
+    def test_caffeine_toggles_xset_and_updates_status(self):
+        caffeine_file = self.temp / "caffeine"
+        xset_log = self.temp / "xset.log"
+        self.stub("wpctl", 'printf "Volume: 0.50\\n"\n')
+        self.stub("dunstctl", 'printf "false\\n"\n')
+        self.stub("dwm-xkb", 'printf "EN\\n"\n')
+        self.stub("notify-send", "exit 0\n")
+        self.stub("xset", 'printf "%s\\n" "$*" >> "$_TEST_XSET"\n')
+        env = self.stub("xsetroot", 'printf "%s\\n" "$2" >> "$_TEST_LOG"\n')
+        refresh = self.temp / "status.fifo"
+        os.mkfifo(refresh)
+        env.update(DWM_STATUS_REFRESH=str(refresh), DWM_CAFFEINE_FILE=str(caffeine_file),
+                   _TEST_XSET=str(xset_log),
+                   DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
+                   DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight",
+                   MITS_DATA=str(self.temp / "no-mits.json"))
+
+        def expect_status(text):
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if self.log.exists() and text in self.log.read_text():
+                    return
+                time.sleep(0.02)
+            self.fail(f"Status did not show {text} within two seconds")
+
+        with subprocess.Popen([ROOT / "bin/dwm-status"], env=env) as status:
+            try:
+                expect_status("|EN\n")
+                self.run_command("bin/dwm-action", "caffeine", env=env)
+                self.assertTrue(caffeine_file.exists())
+                expect_status("|EN|CAF\n")
+                self.assertIn("s off -dpms", xset_log.read_text().splitlines())
+                self.run_command("bin/dwm-action", "caffeine", env=env)
+                self.assertFalse(caffeine_file.exists())
+                self.assertIn("s 300 0", xset_log.read_text().splitlines())
+            finally:
+                status.terminate()
+                status.wait(timeout=2)
+
+    def test_mits_add_captures_today_and_inbox_tasks(self):
+        fake_mits = self.temp / "mits"
+        fake_mits.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$_TEST_MITS_LOG"\nprintf "added\\n"\n')
+        fake_mits.chmod(0o700)
+        mits_log = self.temp / "mits.log"
+        self.stub("notify-send", "exit 0\n")
+        env = self.stub("rofi", 'printf "%s\\n" "$_TEST_INPUT"\n')
+        env.update(DWM_MITS_CMD=str(fake_mits), _TEST_MITS_LOG=str(mits_log),
+                   _TEST_INPUT="read 2 hizb *")
+        self.run_command("bin/dwm-action", "mits-add", env=env)
+        self.assertEqual(mits_log.read_text().splitlines(), ["today", "read 2 hizb *"])
+
+        env["_TEST_INPUT"] = "inbox: buy cables"
+        self.run_command("bin/dwm-action", "mits-add", env=env)
+        self.assertEqual(mits_log.read_text().splitlines(), ["inbox: buy cables"])
+
     def test_volume_action_refreshes_status_before_periodic_poll(self):
         volume = self.temp / "volume"
         volume.write_text("0.65\n")
@@ -415,10 +473,10 @@ esac
             with (ROOT / "patches" / name).open() as patch:
                 subprocess.run(["patch", "-s", "--fuzz=0", "-p1"], cwd=source, stdin=patch, check=True)
         subprocess.run(["python3", ROOT / "theme/render.py", source], check=True)
-        for name in ("config.h", "wm-actions.h", "bar.h", "resources.h", "restart.h", "pertag.h"):
+        for name in ("config.h", "wm-actions.h", "bar.h", "resources.h", "restart.h", "pertag.h", "swallow.h"):
             shutil.copyfile(ROOT / name, source / name)
         test = self.temp / "test-workspaces"
-        shaping_libraries = ["pangocairo", "pangoft2", "cairo-xlib"]
+        shaping_libraries = ["pangocairo", "pangoft2", "cairo-xlib", "x11-xcb", "xcb", "xcb-res"]
         shaping_cflags = subprocess.check_output(["pkg-config", "--cflags", *shaping_libraries], text=True).split()
         shaping_ldflags = subprocess.check_output(["pkg-config", "--libs", *shaping_libraries], text=True).split()
         stubs = ["XineramaIsActive", "XineramaQueryScreens", "XQueryPointer",

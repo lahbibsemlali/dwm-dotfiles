@@ -50,7 +50,7 @@ open_browser() {
 
 status_menu() {
     local choice
-    choice=$(printf '%s\n' Audio Wi-Fi 'Saved Wi-Fi profiles' Bluetooth Displays Notifications 'Night light' 'System monitor' \
+    choice=$(printf '%s\n' Audio Wi-Fi 'Saved Wi-Fi profiles' Bluetooth Displays Notifications 'Night light' Caffeine 'System monitor' \
         | "${picker[@]}" -p Desktop) || return 0
     case "$choice" in
         Audio) exec pavucontrol ;;
@@ -60,6 +60,7 @@ status_menu() {
         Displays) exec arandr ;;
         Notifications) notification_menu ;;
         'Night light') night_light ;;
+        Caffeine) caffeine_toggle ;;
         'System monitor') terminal --title 'System monitor' top ;;
     esac
 }
@@ -177,11 +178,8 @@ bluetooth_menu() {
     esac
 }
 
-open_mits() {
+find_mits_cmd() {
     local mits_cmd=${DWM_MITS_CMD:-}
-    local local_config="${XDG_CONFIG_HOME:-$HOME/.config}/dwm/kitty.local.conf"
-    local -a layers=(--config "$root/.build/config/kitty.conf")
-
     if [[ -z $mits_cmd ]]; then
         if command -v mits >/dev/null 2>&1; then
             mits_cmd=$(command -v mits)
@@ -192,6 +190,17 @@ open_mits() {
         fi
     fi
     if [[ -z $mits_cmd || ! -x $mits_cmd ]]; then
+        return 1
+    fi
+    printf '%s\n' "$mits_cmd"
+}
+
+open_mits() {
+    local mits_cmd
+    local local_config="${XDG_CONFIG_HOME:-$HOME/.config}/dwm/kitty.local.conf"
+    local -a layers=(--config "$root/.build/config/kitty.conf")
+
+    if ! mits_cmd=$(find_mits_cmd); then
         exec notify-send 'MITs' 'Install mits-cli or set DWM_MITS_CMD.'
     fi
     if [[ -r $local_config ]]; then layers+=(--config "$local_config"); fi
@@ -200,6 +209,46 @@ open_mits() {
         --override remember_window_size=no --override initial_window_width=100c \
         --override initial_window_height=30c "$mits_cmd"
     refresh_status
+}
+
+mits_add() {
+    local mits_cmd entry output
+    if ! mits_cmd=$(find_mits_cmd); then
+        exec notify-send 'MITs' 'Install mits-cli or set DWM_MITS_CMD.'
+    fi
+    entry=$("${menu[@]}" -dmenu -l 0 -p 'Add MIT' </dev/null) || return 0
+    entry=${entry#"${entry%%[![:space:]]*}"}
+    entry=${entry%"${entry##*[![:space:]]}"}
+    [[ -n $entry ]] || return 0
+
+    if [[ $entry =~ (^|[[:space:]])(today|inbox|someday): ]]; then
+        output=$("$mits_cmd" "$entry" 2>&1) || {
+            exec notify-send 'MITs error' "$output"
+        }
+    else
+        output=$("$mits_cmd" today "$entry" 2>&1) || {
+            exec notify-send 'MITs error' "$output"
+        }
+    fi
+    refresh_status
+    notify-send 'MITs' "$output"
+}
+
+caffeine_toggle() {
+    local state_file=${DWM_CAFFEINE_FILE:-${XDG_RUNTIME_DIR:-/tmp}/dwm-caffeine}
+    if [[ -e $state_file ]]; then
+        rm -f -- "$state_file"
+        xset s 300 0
+        xset s blank
+        xset +dpms && xset dpms 0 0 330 || :
+        refresh_status
+        notify-send -a caffeine -r 9913 'Caffeine off' 'Auto-lock and screen blanking restored.'
+    else
+        : > "$state_file"
+        xset s off -dpms
+        refresh_status
+        notify-send -a caffeine -r 9913 'Caffeine on' 'Auto-lock and screen blanking paused.'
+    fi
 }
 
 night_light() {
@@ -376,6 +425,8 @@ case "${1-}" in
     bluetooth) bluetooth_menu ;;
     bluetooth-manager) exec blueman-manager ;;
     mits) open_mits ;;
+    mits-add) mits_add ;;
+    caffeine) caffeine_toggle ;;
     dnd-toggle)
         dunstctl set-paused toggle
         refresh_status

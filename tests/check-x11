@@ -26,3 +26,5 @@ DWM_TEST_XRESOURCES= ./tests/xephyr bash -c '
     "$1" xkb-osd
     read -r -t 1 -u 3 _
 ' -- "$temp/check"
+DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" fakefullscreen
+DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" swallow

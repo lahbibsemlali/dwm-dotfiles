@@ -199,6 +199,8 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
         rightbaritem_colored(&end, &right, left, SchemePanelUrgent, ClkPanelMic, "󰍭");
     if (strstr(values[6], "DND"))
         rightbaritem_colored(&end, &right, left, SchemeBarClock, ClkPanelDnd, "󰂛");
+    if (strstr(values[6], "CAF"))
+        rightbaritem_colored(&end, &right, left, SchemeBarClock, ClkPanelCaffeine, "󰅶");
     snprintf(label, sizeof label, "%s", strcmp(values[0], "Wi-Fi") == 0 ? "󰤨" :
              strcmp(values[0], "LAN") == 0 ? "󰈀" : "󰤭");
     rightbaritem(&end, &right, left, ClkPanelNetwork, label);

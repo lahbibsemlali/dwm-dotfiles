@@ -17,6 +17,7 @@ else
 fi
 previous=
 warned=0
+caffeine_file=${DWM_CAFFEINE_FILE:-${XDG_RUNTIME_DIR:-/tmp}/dwm-caffeine}
 mits_data=${MITS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/mits/data.json}
 mits_cache_key=
 mits_cache_val=
@@ -76,6 +77,9 @@ while :; do
     fi
     if command -v dunstctl >/dev/null 2>&1 && [[ $(dunstctl is-paused 2>/dev/null || :) == true ]]; then
         flags=${flags:+$flags,}DND
+    fi
+    if [[ -e $caffeine_file ]]; then
+        flags=${flags:+$flags,}CAF
     fi
     layout=
     if command -v dwm-xkb >/dev/null 2>&1; then

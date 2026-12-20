@@ -6,3 +6,5 @@ xresources.patch
 restart.patch
 pertag.patch
 arabic-titles.patch
+fakefullscreen.patch
+swallow.patch

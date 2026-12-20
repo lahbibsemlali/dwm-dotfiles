@@ -7,3 +7,4 @@ mesa-utils
 neovim
 obs-studio
 picom
+udiskie

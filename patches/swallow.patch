@@ -1,0 +1,114 @@
+--- a/config.mk	2026-12-20 20:50:31.948212617 +0000
++++ b/config.mk	2026-12-20 20:50:31.981669443 +0000
+@@ -22,8 +22,8 @@
+ #MANPREFIX = ${PREFIX}/man
+ 
+ # includes and libs
+-INCS = -I${X11INC} -I${FREETYPEINC} $(shell pkg-config --cflags pangocairo pangoft2 cairo-xlib)
+-LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS} $(shell pkg-config --libs pangocairo pangoft2 cairo-xlib)
++INCS = -I${X11INC} -I${FREETYPEINC} $(shell pkg-config --cflags pangocairo pangoft2 cairo-xlib x11-xcb xcb xcb-res)
++LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS} $(shell pkg-config --libs pangocairo pangoft2 cairo-xlib x11-xcb xcb xcb-res)
+ 
+ # flags
+ CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700L -DVERSION=\"${VERSION}\" ${XINERAMAFLAGS}
+--- a/dwm.c	2026-12-20 20:50:31.950472893 +0000
++++ b/dwm.c	2026-12-20 20:50:31.982075708 +0000
+@@ -93,6 +93,9 @@
+ 	int bw, oldbw;
+ 	unsigned int tags;
+ 	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isfakefullscreen;
++	int isterminal, noswallow;
++	pid_t pid;
++	Client *swallowing;
+ 	Client *next;
+ 	Client *snext;
+ 	Monitor *mon;
+@@ -147,6 +150,8 @@
+ 	const char *title;
+ 	unsigned int tags;
+ 	int isfloating;
++	int isterminal;
++	int noswallow;
+ 	int monitor;
+ } Rule;
+ 
+@@ -285,6 +290,7 @@
+ #include "resources.h"
+ #include "pertag.h"
+ #include "restart.h"
++#include "swallow.h"
+ 
+ /* compile-time check if all tags fit into an unsigned int bit array. */
+ struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
+@@ -301,6 +307,8 @@
+ 
+ 	/* rule matching */
+ 	c->isfloating = 0;
++	c->isterminal = 0;
++	c->noswallow = 0;
+ 	c->tags = 0;
+ 	XGetClassHint(dpy, c->win, &ch);
+ 	class    = ch.res_class ? ch.res_class : broken;
+@@ -313,6 +321,8 @@
+ 		&& (!r->instance || strstr(instance, r->instance)))
+ 		{
+ 			c->isfloating = r->isfloating;
++			c->isterminal = r->isterminal;
++			c->noswallow = r->noswallow;
+ 			c->tags |= r->tags;
+ 			for (m = mons; m && m->num != r->monitor; m = m->next);
+ 			if (m)
+@@ -667,6 +677,10 @@
+ 
+ 	if ((c = wintoclient(ev->window)))
+ 		unmanage(c, 1);
++	else if ((c = swallowingclient(ev->window))) {
++		free(c->swallowing);
++		c->swallowing = NULL;
++	}
+ }
+ 
+ void
+@@ -991,12 +1005,13 @@
+ void
+ manage(Window w, XWindowAttributes *wa)
+ {
+-	Client *c, *t = NULL;
++	Client *c, *t = NULL, *term = NULL;
+ 	Window trans = None;
+ 	XWindowChanges wc;
+ 
+ 	c = ecalloc(1, sizeof(Client));
+ 	c->win = w;
++	c->pid = winpid(w);
+ 	/* geometry */
+ 	c->x = c->oldx = wa->x;
+ 	c->y = c->oldy = wa->y;
+@@ -1011,6 +1026,7 @@
+ 	} else {
+ 		c->mon = selmon;
+ 		applyrules(c);
++		term = termforwin(c);
+ 	}
+ 	restoreclient(c);
+ 
+@@ -1046,6 +1062,8 @@
+ 	c->mon->sel = c;
+ 	arrange(c->mon);
+ 	XMapWindow(dpy, c->win);
++	if (term)
++		swallow(term, c);
+ 	focus(NULL);
+ }
+ 
+@@ -1778,6 +1796,10 @@
+ 	Monitor *m = c->mon;
+ 	XWindowChanges wc;
+ 
++	if (c->swallowing) {
++		unswallow(c, destroyed);
++		return;
++	}
+ 	detach(c);
+ 	detachstack(c);
+ 	if (!destroyed) {

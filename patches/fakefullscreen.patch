@@ -1,0 +1,65 @@
+--- a/dwm.c	2026-12-20 20:49:19.761862466 +0000
++++ b/dwm.c	2026-12-20 20:49:19.788551758 +0000
+@@ -92,7 +92,7 @@
+ 	int basew, baseh, incw, inch, maxw, maxh, minw, minh, hintsvalid;
+ 	int bw, oldbw;
+ 	unsigned int tags;
+-	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen;
++	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isfakefullscreen;
+ 	Client *next;
+ 	Client *snext;
+ 	Monitor *mon;
+@@ -209,6 +209,7 @@
+ static void sendmon(Client *c, Monitor *m);
+ static void setclientstate(Client *c, long state);
+ static void setfocus(Client *c);
++static void setfakefullscreen(Client *c, int fullscreen);
+ static void setfullscreen(Client *c, int fullscreen);
+ static void setlayout(const Arg *arg);
+ static void setmfact(const Arg *arg);
+@@ -529,8 +530,8 @@
+ 	if (cme->message_type == netatom[NetWMState]) {
+ 		if (cme->data.l[1] == netatom[NetWMFullscreen]
+ 		|| cme->data.l[2] == netatom[NetWMFullscreen])
+-			setfullscreen(c, (cme->data.l[0] == 1 /* _NET_WM_STATE_ADD    */
+-				|| (cme->data.l[0] == 2 /* _NET_WM_STATE_TOGGLE */ && !c->isfullscreen)));
++			setfakefullscreen(c, (cme->data.l[0] == 1 /* _NET_WM_STATE_ADD    */
++				|| (cme->data.l[0] == 2 /* _NET_WM_STATE_TOGGLE */ && !c->isfakefullscreen)));
+ 	} else if (cme->message_type == netatom[NetActiveWindow] && cme->format == 32) {
+ 		if (cme->data.l[0] == 2) /* EWMH pager request, used by Rofi */
+ 			activatewindow(c);
+@@ -1440,9 +1441,26 @@
+ }
+ 
+ void
++setfakefullscreen(Client *c, int fullscreen)
++{
++	if (fullscreen && !c->isfakefullscreen) {
++		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
++			PropModeReplace, (unsigned char*)&netatom[NetWMFullscreen], 1);
++		c->isfakefullscreen = 1;
++		resizeclient(c, c->x, c->y, c->w, c->h);
++	} else if (!fullscreen && c->isfakefullscreen) {
++		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
++			PropModeReplace, (unsigned char*)0, 0);
++		c->isfakefullscreen = 0;
++		resizeclient(c, c->x, c->y, c->w, c->h);
++	}
++}
++
++void
+ setfullscreen(Client *c, int fullscreen)
+ {
+ 	if (fullscreen && !c->isfullscreen) {
++		c->isfakefullscreen = 0;
+ 		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
+ 			PropModeReplace, (unsigned char*)&netatom[NetWMFullscreen], 1);
+ 		c->isfullscreen = 1;
+@@ -1453,6 +1471,7 @@
+ 		resizeclient(c, c->mon->mx, c->mon->my, c->mon->mw, c->mon->mh);
+ 		XRaiseWindow(dpy, c->win);
+ 	} else if (!fullscreen && c->isfullscreen){
++		c->isfakefullscreen = 0;
+ 		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
+ 			PropModeReplace, (unsigned char*)0, 0);
+ 		c->isfullscreen = 0;
