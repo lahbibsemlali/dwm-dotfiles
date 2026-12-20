@@ -4,6 +4,7 @@ adwaita-icon-theme-legacy
 arandr
 base-devel
 bluez
+bluez-utils
 blueman
 brightnessctl
 cairo
@@ -17,9 +18,11 @@ git
 kitty
 libnotify
 libx11
+libxext
 libxft
 libxi
 libxinerama
+libxkbfile
 libxrandr
 maim
 networkmanager

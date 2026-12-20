@@ -73,8 +73,16 @@ restart(const Arg *arg)
     XWindowAttributes attributes;
     FILE *file = tmpfile();
     char descriptor[32];
+    char candidate[PATH_MAX];
+    const char *desktop = getenv("DWM_DESKTOP");
+    const char *target = "/proc/self/exe";
     char *const args[] = {"dwm", "--resume", descriptor, NULL};
     (void)arg;
+
+    if (desktop && *desktop &&
+        snprintf(candidate, sizeof candidate, "%s/.build/dwm", desktop) < (int)sizeof candidate &&
+        access(candidate, X_OK) == 0)
+        target = candidate;
 
     if (!file || !writestate(file) || fcntl(fileno(file), F_SETFD, 0) < 0 ||
         fcntl(ConnectionNumber(dpy), F_SETFD, FD_CLOEXEC) < 0 ||
@@ -84,7 +92,7 @@ restart(const Arg *arg)
         snprintf(descriptor, sizeof descriptor, "%d", fileno(file));
         XSelectInput(dpy, root, attributes.your_event_mask & ~SubstructureRedirectMask);
         XSync(dpy, False);
-        execv("/proc/self/exe", args);
+        execv(target, args);
         perror("dwm: restart");
         XSelectInput(dpy, root, attributes.your_event_mask);
     }

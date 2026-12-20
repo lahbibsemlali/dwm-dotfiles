@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 #include <X11/Xatom.h>
+#include <X11/XKBlib.h>
 #include <X11/keysym.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -252,13 +253,29 @@ test_appearance(int x, int min_y, int max_y, const char *border)
 }
 
 static void
+expect_xkb_group(int expected)
+{
+    XkbStateRec state;
+
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XkbGetState(display, XkbUseCoreKbd, &state) == Success);
+        if (state.group == expected)
+            return;
+        pause_for_wm();
+    }
+    fprintf(stderr, "XKB group=%d, expected %d\n", state.group, expected);
+    exit(1);
+}
+
+static void
 test_xkb_osd(void)
 {
-    Window osd = None;
+    Window first = open_window(), second, osd = None;
     XWindowAttributes attrs;
     int screen_w = DisplayWidth(display, DefaultScreen(display));
     int screen_h = DisplayHeight(display, DefaultScreen(display));
 
+    expect_x(first, 6);
     for (int attempt = 0; attempt < 150; attempt++) {
         osd = find_override_window("dwm-xkb-osd");
         if (osd != None)
@@ -285,11 +302,25 @@ test_xkb_osd(void)
     for (int attempt = 0; attempt < 150; attempt++) {
         assert(XGetWindowAttributes(display, osd, &attrs));
         if (attrs.map_state == IsUnmapped)
-            return;
+            break;
         pause_for_wm();
     }
-    fprintf(stderr, "Keyboard OSD did not auto-hide\n");
-    exit(1);
+    assert(attrs.map_state == IsUnmapped);
+
+    /* Opening a second window should silently restore group 0 (EN) without showing the OSD. */
+    second = open_window();
+    expect_x(second, 6);
+    expect_xkb_group(0);
+    assert(system("test \"$(dwm-xkb get)\" = EN") == 0);
+    assert(XGetWindowAttributes(display, osd, &attrs));
+    assert(attrs.map_state == IsUnmapped);
+
+    /* Focusing back to the first window should silently restore group 1 (AR). */
+    key(XK_j, 0);
+    expect_xkb_group(1);
+    assert(system("test \"$(dwm-xkb get)\" = AR") == 0);
+    assert(XGetWindowAttributes(display, osd, &attrs));
+    assert(attrs.map_state == IsUnmapped);
 }
 
 int

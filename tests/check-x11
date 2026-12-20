@@ -24,6 +24,5 @@ DWM_TEST_XRESOURCES= ./tests/xephyr bash -c '
     osd_pid=$!
     trap "kill $osd_pid 2>/dev/null || :; wait $osd_pid 2>/dev/null || :; rm -f \"$fifo\"" EXIT
     "$1" xkb-osd
-    [[ $(dwm-xkb get) == AR ]]
     read -r -t 1 -u 3 _
 ' -- "$temp/check"

@@ -13,7 +13,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parent
-PROFILE = "thinkpad-x1c6"
+PROFILES = sorted(path.stem for path in (ROOT / "profiles").glob("*.sh"))
 
 
 def exists(path):
@@ -116,7 +116,7 @@ def main():
     action.add_argument("--apply", action="store_true", help="deploy the planned links")
     action.add_argument("--rollback", type=Path, metavar="CHECKPOINT")
     action.add_argument("--desktop-entry", action="store_true", help="print an X11 login entry")
-    parser.add_argument("--profile", choices=[PROFILE])
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument("--home", type=Path, help="use an isolated, existing home directory")
     parser.add_argument("--legacy-session", type=Path, help="bridge an existing X11 launcher")
     args = parser.parse_args()

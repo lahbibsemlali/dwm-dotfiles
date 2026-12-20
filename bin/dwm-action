@@ -7,10 +7,10 @@ menu=(rofi -theme "$root/.build/config/rofi.rasi")
 picker=("${menu[@]}" -dmenu -no-custom -no-show-icons)
 
 terminal() {
-    local user_config="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
-    local -a layers=()
-    if [[ -r $user_config ]]; then layers+=(--config "$user_config"); fi
-    exec kitty "${layers[@]}" --config "$root/.build/config/kitty.conf" "$@"
+    local local_config="${XDG_CONFIG_HOME:-$HOME/.config}/dwm/kitty.local.conf"
+    local -a layers=(--config "$root/.build/config/kitty.conf")
+    if [[ -r $local_config ]]; then layers+=(--config "$local_config"); fi
+    exec kitty "${layers[@]}" "$@"
 }
 
 project_terminal() {
@@ -179,8 +179,8 @@ bluetooth_menu() {
 
 open_mits() {
     local mits_cmd=${DWM_MITS_CMD:-}
-    local user_config="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
-    local -a layers=()
+    local local_config="${XDG_CONFIG_HOME:-$HOME/.config}/dwm/kitty.local.conf"
+    local -a layers=(--config "$root/.build/config/kitty.conf")
 
     if [[ -z $mits_cmd ]]; then
         if command -v mits >/dev/null 2>&1; then
@@ -194,8 +194,8 @@ open_mits() {
     if [[ -z $mits_cmd || ! -x $mits_cmd ]]; then
         exec notify-send 'MITs' 'Install mits-cli or set DWM_MITS_CMD.'
     fi
-    if [[ -r $user_config ]]; then layers+=(--config "$user_config"); fi
-    kitty "${layers[@]}" --config "$root/.build/config/kitty.conf" \
+    if [[ -r $local_config ]]; then layers+=(--config "$local_config"); fi
+    kitty "${layers[@]}" \
         --class dwm-mits --title MITs \
         --override remember_window_size=no --override initial_window_width=100c \
         --override initial_window_height=30c "$mits_cmd"

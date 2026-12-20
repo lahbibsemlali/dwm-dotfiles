@@ -35,7 +35,7 @@ sudo pacman -Syu --needed "${packages[@]}"
 ./preflight
 ```
 
-Use the same `--profile thinkpad-x1c6` option on both installer calls to select the ThinkPad profile. The published manifest uses official Arch packages. There are no AUR prerequisites. The build compiles the vendored release and the two small X11 helpers locally.
+Use `--profile dell-pro-14-plus` (or `--profile thinkpad-x1c6`) on both installer calls to select a hardware profile. The published manifest uses official Arch packages and is self-contained—no separate dotfiles repository is required. There are no AUR prerequisites. The build compiles the vendored release and the local X11 helpers.
 
 From a local TTY, test the session using `startx "$HOME/.local/bin/dwm-session" -- :1`. Prefer testing after closing any other active graphical session. Exit dwm with **Super+Shift+Q**. For Ly or another display manager that reads X11 session entries, generate one with `./install --desktop-entry`. Save and inspect it before installing it as `/usr/share/xsessions/dwm-dotfiles.desktop` with mode 0644. The installer handles only user files. Configure your chosen login manager, NetworkManager and, if needed, Bluetooth using the usual Arch service setup. Read the service and network guidance before switching a working system over. [Arch display manager documentation](https://wiki.archlinux.org/title/Display_manager) · [Arch NetworkManager documentation](https://wiki.archlinux.org/title/NetworkManager) · [Arch Bluetooth documentation](https://wiki.archlinux.org/title/Bluetooth)
 
@@ -106,7 +106,7 @@ DWM_WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
 # DWM_COMPOSITOR=1
 ```
 
-The launcher can read a local `~/.config/dwm/nvim-shortcuts.txt`. If it is absent and Neovim is installed, **Super+Alt+N** opens Neovim’s help index. Kitty applies the desktop theme after your user config when launched through the dwm terminal commands.
+The launcher can read a local `~/.config/dwm/nvim-shortcuts.txt`. If it is absent and Neovim is installed, **Super+Alt+N** opens Neovim’s help index. Kitty uses the standalone desktop config built from `theme/kitty.conf` (with optional overrides in `~/.config/dwm/kitty.local.conf`), so it does not depend on any external Kitty dotfiles.
 
 The installer links the terminal theme and two-line zsh prompt under your XDG config directory’s `dwm/` folder. To use the theme when starting Kitty directly, add `globinclude ../dwm/kitty.conf` at the end of your Kitty config. To use the prompt in zsh, source `${XDG_CONFIG_HOME:-$HOME/.config}/dwm/prompt.zsh` from your interactive startup file after your other prompt settings. The first line uses Nerd Font segments for the current folder and Git branch. The command line starts with a violet marker that shows the exit code in red when a command fails.
 

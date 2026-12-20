@@ -28,6 +28,7 @@
 
 enum {
     MaxGroups = XkbNumKbdGroups,
+    MaxTrackedWindows = 256,
     PadOuter = 14,
     TileGap = 10,
     TileWidth = 136,
@@ -46,7 +47,15 @@ typedef struct {
     double r, g, b;
 } Rgb;
 
+typedef struct {
+    Window win;
+    int group;
+    uint64_t stamp;
+} WindowGroup;
+
 static volatile sig_atomic_t running = 1;
+static WindowGroup tracked[MaxTrackedWindows];
+static uint64_t tracked_clock = 0;
 
 static void
 handle_signal(int sig)
@@ -93,6 +102,16 @@ osd_duration_ms(void)
     return (int)value;
 }
 
+static int
+per_window_enabled(void)
+{
+    const char *raw = getenv("DWM_XKB_PER_WINDOW");
+
+    if (!raw || !*raw)
+        return 1;
+    return strcmp(raw, "0") != 0 && strcmp(raw, "false") != 0;
+}
+
 static void
 wake_status_bar(void)
 {
@@ -107,6 +126,83 @@ wake_status_bar(void)
         (void)unused;
         close(fd);
     }
+}
+
+static int
+get_window_group(Window win)
+{
+    if (win == None)
+        return 0;
+    for (int i = 0; i < MaxTrackedWindows; i++) {
+        if (tracked[i].win == win) {
+            tracked[i].stamp = ++tracked_clock;
+            return tracked[i].group;
+        }
+    }
+    return 0;
+}
+
+static void
+set_window_group(Window win, int group)
+{
+    int slot = -1;
+    uint64_t oldest = UINT64_MAX;
+
+    if (win == None)
+        return;
+    for (int i = 0; i < MaxTrackedWindows; i++) {
+        if (tracked[i].win == win) {
+            tracked[i].group = group;
+            tracked[i].stamp = ++tracked_clock;
+            return;
+        }
+        if (tracked[i].win == None && slot < 0)
+            slot = i;
+        else if (tracked[i].stamp < oldest) {
+            oldest = tracked[i].stamp;
+            if (slot < 0 || tracked[slot].win != None)
+                slot = i;
+        }
+    }
+    if (slot >= 0) {
+        tracked[slot].win = win;
+        tracked[slot].group = group;
+        tracked[slot].stamp = ++tracked_clock;
+    }
+}
+
+static void
+forget_window(Window win)
+{
+    if (win == None)
+        return;
+    for (int i = 0; i < MaxTrackedWindows; i++) {
+        if (tracked[i].win == win) {
+            tracked[i].win = None;
+            tracked[i].group = 0;
+            tracked[i].stamp = 0;
+            return;
+        }
+    }
+}
+
+static Window
+query_active_window(Display *dpy, Window root, Atom active_atom)
+{
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long count = 0, remaining = 0;
+    unsigned char *data = NULL;
+    Window result = None;
+
+    if (XGetWindowProperty(dpy, root, active_atom, 0, 1, False, XA_WINDOW,
+                           &actual_type, &actual_format, &count, &remaining,
+                           &data) == Success && data) {
+        if (actual_type == XA_WINDOW && actual_format == 32 && count == 1)
+            result = *(Window *)data;
+        XFree(data);
+    }
+    return result;
 }
 
 static void
@@ -469,12 +565,25 @@ main(int argc, char **argv)
                     XkbStateNotifyMask | XkbNewKeyboardNotifyMask | XkbMapNotifyMask);
 
     int screen = DefaultScreen(dpy);
+    Window root = RootWindow(dpy, screen);
+    Atom net_active = XInternAtom(dpy, "_NET_ACTIVE_WINDOW", False);
+    int per_window = !show_once && per_window_enabled();
+    Window current_win = None;
+    int suppress_osd_group = -1;
+
+    if (per_window) {
+        XSelectInput(dpy, root, PropertyChangeMask | SubstructureNotifyMask);
+        current_win = query_active_window(dpy, root, net_active);
+    }
+
     LayoutInfo layouts[MaxGroups];
     int count = load_layouts(dpy, layouts);
     XkbStateRec state;
     int active = 0;
     if (XkbGetState(dpy, XkbUseCoreKbd, &state) == Success)
         active = state.group;
+    if (per_window && current_win != None)
+        set_window_group(current_win, active);
 
     int win_w = PadOuter * 2 + count * TileWidth + (count - 1) * TileGap;
     int win_h = PadOuter * 2 + TileHeight;
@@ -503,11 +612,21 @@ main(int argc, char **argv)
                     int next = xev->state.group;
                     if (next != active) {
                         active = next;
-                        count = load_layouts(dpy, layouts);
-                        wake_status_bar();
-                        show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
-                        visible = 1;
-                        hide_at = now_ms() + duration;
+                        if (per_window && current_win != None)
+                            set_window_group(current_win, active);
+                        if (suppress_osd_group == active) {
+                            suppress_osd_group = -1;
+                            wake_status_bar();
+                        } else {
+                            suppress_osd_group = -1;
+                            count = load_layouts(dpy, layouts);
+                            wake_status_bar();
+                            show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
+                            visible = 1;
+                            hide_at = now_ms() + duration;
+                        }
+                    } else if (suppress_osd_group == active) {
+                        suppress_osd_group = -1;
                     }
                 } else if (xev->any.xkb_type == XkbNewKeyboardNotify ||
                            xev->any.xkb_type == XkbMapNotify) {
@@ -518,6 +637,28 @@ main(int argc, char **argv)
                     if (visible)
                         show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
                 }
+            } else if (per_window && ev.type == PropertyNotify &&
+                       ev.xproperty.window == root &&
+                       ev.xproperty.atom == net_active) {
+                Window next_win = query_active_window(dpy, root, net_active);
+                if (next_win != None && next_win != win && next_win != current_win) {
+                    if (current_win != None)
+                        set_window_group(current_win, active);
+                    current_win = next_win;
+                    int target = get_window_group(current_win);
+                    if (target >= count)
+                        target = 0;
+                    if (target != active) {
+                        suppress_osd_group = target;
+                        XkbLockGroup(dpy, XkbUseCoreKbd, (unsigned int)target);
+                        XFlush(dpy);
+                    }
+                }
+            } else if (per_window && ev.type == DestroyNotify) {
+                Window destroyed = ev.xdestroywindow.window;
+                forget_window(destroyed);
+                if (current_win == destroyed)
+                    current_win = None;
             } else if (ev.type == Expose && ev.xexpose.window == win &&
                        ev.xexpose.count == 0 && visible) {
                 render_osd(dpy, screen, win, win_w, win_h, layouts, count, active);

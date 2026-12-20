@@ -26,9 +26,10 @@ for settings in "$config_home/dwm/profile.sh" "$config_home/dwm/host.sh"; do
     if [[ -r $settings ]]; then source "$settings"; fi
 done
 export DWM_TOUCHPAD DWM_BACKLIGHT_DEVICE DWM_BATTERY_SYSFS DWM_WALLPAPER_DIR DWM_PROJECTS_DIR DWM_BROWSER
-export DWM_NATURAL_SCROLL
+export DWM_NATURAL_SCROLL DWM_XKB_PER_WINDOW
 DWM_DPI=${DWM_DPI:-96}
 DWM_XKB_LAYOUT=${DWM_XKB_LAYOUT:-us}
+export DWM_XKB_LAYOUT
 if [[ ! $DWM_DPI =~ ^[1-9][0-9]{1,2}$ ]]; then
     printf 'Invalid DWM_DPI: %s\n' "$DWM_DPI" >&2
     exit 2

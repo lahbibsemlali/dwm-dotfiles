@@ -350,6 +350,31 @@ esac
         self.assertEqual(args[args.index("--class") + 1], "dwm-mits")
         self.assertEqual(args[-1], str(fake_mits))
 
+    def test_install_supports_dell_pro_14_plus_profile(self):
+        self.run_command("install", "--apply", "--home", self.home, "--profile", "dell-pro-14-plus")
+        profile = self.home / ".config/dwm/profile.sh"
+        self.assertEqual(profile.resolve(), ROOT / "profiles/dell-pro-14-plus.sh")
+
+    def test_terminal_ignores_external_kitty_config(self):
+        external = self.home / ".config/kitty/kitty.conf"
+        external.parent.mkdir(parents=True)
+        external.write_text("font_size 99\n")
+        env = self.stub("kitty", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        env["XDG_CONFIG_HOME"] = str(self.home / ".config")
+        self.run_command("bin/dwm-action", "terminal", env=env)
+        args = self.log.read_text().splitlines()
+        self.assertEqual(args, ["--config", str(ROOT / ".build/config/kitty.conf")])
+
+        local_override = self.home / ".config/dwm/kitty.local.conf"
+        local_override.parent.mkdir(parents=True)
+        local_override.write_text("font_size 13\n")
+        self.run_command("bin/dwm-action", "terminal", env=env)
+        args = self.log.read_text().splitlines()
+        self.assertEqual(args, [
+            "--config", str(ROOT / ".build/config/kitty.conf"),
+            "--config", str(local_override),
+        ])
+
     def test_volume_action_refreshes_status_before_periodic_poll(self):
         volume = self.temp / "volume"
         volume.write_text("0.65\n")
