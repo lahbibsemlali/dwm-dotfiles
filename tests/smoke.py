@@ -222,6 +222,40 @@ fi
         self.assertIn(b"|VOL 65%|AC 91%|", status)
         self.assertTrue(status.endswith(b"|"))
 
+    def test_status_includes_keyboard_layout_and_refreshes_on_toggle(self):
+        layout = self.temp / "layout"
+        layout.write_text("EN\n")
+        self.stub("wpctl", 'printf "Volume: 0.50\\n"\n')
+        self.stub("dwm-xkb", '''case "$1" in
+    get) cat "$_TEST_LAYOUT" ;;
+    toggle) printf 'AR\\n' > "$_TEST_LAYOUT" ;;
+    *) exit 1 ;;
+esac
+''')
+        env = self.stub("xsetroot", 'printf "%s\\n" "$2" >> "$_TEST_LOG"\n')
+        refresh = self.temp / "status.fifo"
+        os.mkfifo(refresh)
+        env.update(DWM_STATUS_REFRESH=str(refresh), _TEST_LAYOUT=str(layout),
+                   DWM_BATTERY_SYSFS=str(self.temp / "no-battery"),
+                   DWM_BACKLIGHT_DEVICE="no-such-dwm-test-backlight")
+
+        def expect_status(text):
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if self.log.exists() and text in self.log.read_text():
+                    return
+                time.sleep(0.02)
+            self.fail(f"Status did not show {text} within two seconds")
+
+        with subprocess.Popen([ROOT / "bin/dwm-status"], env=env) as status:
+            try:
+                expect_status("|EN\n")
+                self.run_command("bin/dwm-action", "layout", env=env)
+                expect_status("|AR\n")
+            finally:
+                status.terminate()
+                status.wait(timeout=2)
+
     def test_volume_action_refreshes_status_before_periodic_poll(self):
         volume = self.temp / "volume"
         volume.write_text("0.65\n")

@@ -257,7 +257,10 @@ case "${1-}" in
         '
         ;;
     emoji) exec rofimoji --selector rofi --clipboarder xclip --action copy ;;
-    layout) exec dwm-xkb toggle ;;
+    layout)
+        dwm-xkb toggle
+        refresh_status
+        ;;
     help)
         sed -n '/^```text$/,/^```$/{ /^```/d; p; }' "$root/docs/KEYBINDS.md" |
             "${picker[@]}" -i -p 'dwm shortcuts'

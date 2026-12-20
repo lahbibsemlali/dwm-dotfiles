@@ -11,7 +11,7 @@
         NetWMWindowTypeDialog, NetClientList, NetLast }; /* EWMH atoms */
  enum { WMProtocols, WMDelete, WMState, WMTakeFocus, WMLast }; /* default atoms */
  enum { ClkTagBar, ClkLtSymbol, ClkStatusText, ClkWinTitle,
-+       ClkPanelNetwork, ClkPanelBluetooth, ClkPanelVolume, ClkPanelPower,
++       ClkPanelNetwork, ClkPanelBluetooth, ClkPanelVolume, ClkPanelLayout, ClkPanelPower,
         ClkClientWin, ClkRootWin, ClkLast }; /* clicks */
  
  typedef union {

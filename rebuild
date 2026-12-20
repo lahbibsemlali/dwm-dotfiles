@@ -24,8 +24,13 @@ cleanup() {
     if (( status != 0 )); then
         printf 'Rebuild failed while %s.\n' "$phase" >&2
         for artifact in "${published[@]}"; do
-            mv -fT -- "$pending/old/$artifact" "$root/.build/$artifact" ||
-                printf 'Restore %s from %s/artifacts.\n' "$artifact" "$checkpoint" >&2
+            if [[ -e $pending/old/$artifact ]]; then
+                mv -fT -- "$pending/old/$artifact" "$root/.build/$artifact" ||
+                    printf 'Restore %s from %s/artifacts.\n' "$artifact" "$checkpoint" >&2
+            else
+                rm -f -- "$root/.build/$artifact" ||
+                    printf 'Remove newly added %s manually.\n' "$artifact" >&2
+            fi
         done
     fi
     if [[ -n $pending ]]; then rm -rf -- "$pending"; fi
@@ -66,10 +71,12 @@ mkdir -p -- "$state"
 checkpoint=$(mktemp -d "$state/rebuild.XXXXXX")
 pending=$(mktemp -d "$root/.build/.publish.XXXXXX")
 mkdir -p "$checkpoint/artifacts/config" "$pending/old/config" "$pending/new/config"
-artifacts=(dwm dwm-xkb dwm-display-watch config/rofi.rasi config/dunstrc config/kitty.conf)
+artifacts=(dwm dwm-xkb dwm-xkb-osd dwm-display-watch config/rofi.rasi config/dunstrc config/kitty.conf)
 for artifact in "${artifacts[@]}"; do
-    cp -p -- "$root/.build/$artifact" "$checkpoint/artifacts/$artifact"
-    cp -p -- "$checkpoint/artifacts/$artifact" "$pending/old/$artifact"
+    if [[ -e $root/.build/$artifact ]]; then
+        cp -p -- "$root/.build/$artifact" "$checkpoint/artifacts/$artifact"
+        cp -p -- "$checkpoint/artifacts/$artifact" "$pending/old/$artifact"
+    fi
     cp -p -- "$stage/.build/$artifact" "$pending/new/$artifact"
 done
 printf 'Artifact backup: %s\n' "$checkpoint"

@@ -80,24 +80,31 @@ expect_x(Window win, int expected)
 }
 
 static Window
-find_bar(void)
+find_override_window(const char *res_class)
 {
-    Window parent, root_return, bar = None, *children = NULL;
+    Window parent, root_return, found = None, *children = NULL;
     unsigned int count;
 
     assert(XQueryTree(display, root, &root_return, &parent, &children, &count));
-    for (unsigned int i = 0; i < count && !bar; i++) {
+    for (unsigned int i = 0; i < count && !found; i++) {
         XClassHint hint;
         XWindowAttributes attributes;
         if (XGetWindowAttributes(display, children[i], &attributes) && attributes.override_redirect &&
             XGetClassHint(display, children[i], &hint)) {
-            if (strcmp(hint.res_class, "dwm") == 0)
-                bar = children[i];
+            if (strcmp(hint.res_class, res_class) == 0)
+                found = children[i];
             XFree(hint.res_name);
             XFree(hint.res_class);
         }
     }
     XFree(children);
+    return found;
+}
+
+static Window
+find_bar(void)
+{
+    Window bar = find_override_window("dwm");
     assert(bar != None);
     return bar;
 }
@@ -244,6 +251,47 @@ test_appearance(int x, int min_y, int max_y, const char *border)
     assert(pixel == color.pixel);
 }
 
+static void
+test_xkb_osd(void)
+{
+    Window osd = None;
+    XWindowAttributes attrs;
+    int screen_w = DisplayWidth(display, DefaultScreen(display));
+    int screen_h = DisplayHeight(display, DefaultScreen(display));
+
+    for (int attempt = 0; attempt < 150; attempt++) {
+        osd = find_override_window("dwm-xkb-osd");
+        if (osd != None)
+            break;
+        pause_for_wm();
+    }
+    assert(osd != None);
+    assert(XGetWindowAttributes(display, osd, &attrs));
+    assert(attrs.map_state == IsUnmapped);
+
+    assert(system("dwm-xkb toggle") == 0);
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XGetWindowAttributes(display, osd, &attrs));
+        if (attrs.map_state == IsViewable)
+            break;
+        pause_for_wm();
+    }
+    assert(attrs.map_state == IsViewable);
+    int cx = attrs.x + attrs.width / 2;
+    int cy = attrs.y + attrs.height / 2;
+    assert(cx >= screen_w / 2 - 2 && cx <= screen_w / 2 + 2);
+    assert(cy >= screen_h / 2 - 2 && cy <= screen_h / 2 + 2);
+
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XGetWindowAttributes(display, osd, &attrs));
+        if (attrs.map_state == IsUnmapped)
+            return;
+        pause_for_wm();
+    }
+    fprintf(stderr, "Keyboard OSD did not auto-hide\n");
+    exit(1);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -259,6 +307,8 @@ main(int argc, char **argv)
         test_pertag();
     else if (argc == 2 && strcmp(argv[1], "arabic-title") == 0)
         test_arabic_title();
+    else if (argc == 2 && strcmp(argv[1], "xkb-osd") == 0)
+        test_xkb_osd();
     else
         return 2;
     XCloseDisplay(display);

@@ -113,6 +113,7 @@ if [[ ${DWM_COMPOSITOR:-0} == 1 ]]; then
 fi
 mkfifo -- "$DWM_STATUS_REFRESH"
 start dwm-status
+start dwm-xkb-osd
 start "$root/.build/dwm"
 wm_pid=$!
 start dwm-action terminal

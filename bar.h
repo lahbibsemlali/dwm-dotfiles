@@ -3,7 +3,7 @@
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
 
-enum { BarEdge = 8, BarGap = 8, BarPad = 4, BarInset = 5, BarCapacity = LENGTH(tags) + 10 };
+enum { BarEdge = 8, BarGap = 8, BarPad = 4, BarInset = 5, BarCapacity = LENGTH(tags) + 12 };
 enum { BarSingle, BarWorkspaces, BarControls, BarGroupCount };
 
 typedef struct {
@@ -134,7 +134,7 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     int width, clockx, titleend;
     char status[sizeof stext], label[64];
     char clocklabel[sizeof stext + 8];
-    char *values[] = { "", "", "", "--:--", "" };
+    char *values[] = { "", "", "", "--:--", "", "" };
     char *field, *separator;
     Client *c;
 
@@ -201,6 +201,10 @@ layoutbar(Monitor *m, BarItem items[BarCapacity])
     if (*values[4]) {
         snprintf(label, sizeof label, "󰃠  %.12s", values[4]);
         rightbaritem(&end, &right, left, ClkStatusText, label);
+    }
+    if (*values[5]) {
+        snprintf(label, sizeof label, "󰌌  %.8s", values[5]);
+        rightbaritem(&end, &right, left, ClkPanelLayout, label);
     }
 
     titleend = right;

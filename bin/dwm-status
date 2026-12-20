@@ -66,9 +66,16 @@ while :; do
        (( maximum > 0 )); then
         brightness="$(( (100 * level + maximum / 2) / maximum ))%"
     fi
+    layout=
+    if command -v dwm-xkb >/dev/null 2>&1; then
+        layout=$(dwm-xkb get 2>/dev/null) || layout=
+    fi
     printf -v clock '%(%a %d %b  %H:%M)T' -1
     # xsetroot writes WM_NAME as an X11 STRING property. Keep it ASCII.
     current="$network|$audio|$charge|$clock|$brightness"
+    if [[ -n $layout ]]; then
+        current+="|$layout"
+    fi
     if [[ $previous != "$current" ]]; then
         xsetroot -name "$current" || exit 1
         previous=$current
