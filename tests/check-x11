@@ -28,3 +28,4 @@ DWM_TEST_XRESOURCES= ./tests/xephyr bash -c '
 ' -- "$temp/check"
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" fakefullscreen
 DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" swallow
+DWM_TEST_XRESOURCES= ./tests/xephyr "$temp/check" warp

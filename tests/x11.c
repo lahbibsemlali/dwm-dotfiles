@@ -438,6 +438,48 @@ test_swallow(void)
     exit(1);
 }
 
+static void
+expect_pointer_near(int tx, int ty)
+{
+    Window r, c;
+    int rx = 0, ry = 0, wx = 0, wy = 0;
+    unsigned int mask = 0;
+
+    for (int attempt = 0; attempt < 150; attempt++) {
+        assert(XQueryPointer(display, root, &r, &c, &rx, &ry, &wx, &wy, &mask));
+        if (abs(rx - tx) <= 4 && abs(ry - ty) <= 4)
+            return;
+        pause_for_wm();
+    }
+    fprintf(stderr, "Pointer at (%d,%d), expected near (%d,%d)\n", rx, ry, tx, ty);
+    exit(1);
+}
+
+static void
+test_warp(void)
+{
+    Window win = open_window();
+    XWindowAttributes attrs;
+
+    expect_x(win, 6);
+    key(XK_2, Shift);
+    key(XK_1, 0);
+    expect_x(win, -1);
+
+    XWarpPointer(display, None, root, 0, 0, 0, 0, 10, 10);
+    XFlush(display);
+    key(XK_2, 0);
+    expect_x(win, 6);
+    assert(XGetWindowAttributes(display, win, &attrs));
+    expect_pointer_near(attrs.x + attrs.width / 2, attrs.y + attrs.height / 2);
+
+    /* Pressing Super+2 again when already on tag 2 still summons the cursor there. */
+    XWarpPointer(display, None, root, 0, 0, 0, 0, 10, 10);
+    XFlush(display);
+    key(XK_2, 0);
+    expect_pointer_near(attrs.x + attrs.width / 2, attrs.y + attrs.height / 2);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -459,6 +501,8 @@ main(int argc, char **argv)
         test_fakefullscreen();
     else if (argc == 2 && strcmp(argv[1], "swallow") == 0)
         test_swallow();
+    else if (argc == 2 && strcmp(argv[1], "warp") == 0)
+        test_warp();
     else
         return 2;
     XCloseDisplay(display);

@@ -1,5 +1,5 @@
---- a/dwm.c	2026-12-21 09:44:08.355996444 +0000
-+++ b/dwm.c	2026-12-21 09:44:08.383274462 +0000
+--- a/dwm.c	2026-12-21 09:48:14.200631779 +0000
++++ b/dwm.c	2026-12-21 09:48:14.211525836 +0000
 @@ -806,6 +806,7 @@
  	unfocus(selmon->sel, 0);
  	selmon = m;
@@ -8,22 +8,25 @@
  }
  
  void
-@@ -2078,7 +2079,8 @@
+@@ -2076,8 +2077,12 @@
+ 	unsigned int tagmask = (arg->ui & TAGMASK ? arg->ui : m->tagset[m->seltags ^ 1])
+ 		& localtags(m);
  
- 	if (!tagmask || (m == selmon && tagmask == m->tagset[m->seltags]))
+-	if (!tagmask || (m == selmon && tagmask == m->tagset[m->seltags]))
++	if (!tagmask)
  		return;
--	if (m != selmon) {
-+	int changed_mon = (m != selmon);
-+	if (changed_mon) {
++	if (m == selmon && tagmask == m->tagset[m->seltags]) {
++		warpmon(selmon);
++		return;
++	}
+ 	if (m != selmon) {
  		unfocus(selmon->sel, 0);
  		selmon = m;
- 	}
-@@ -2090,6 +2092,8 @@
+@@ -2090,6 +2095,7 @@
  	}
  	focus(NULL);
  	arrange(m);
-+	if (changed_mon)
-+		warpmon(selmon);
++	warpmon(selmon);
  }
  
  Client *
