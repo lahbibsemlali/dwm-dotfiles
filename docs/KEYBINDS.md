@@ -32,7 +32,9 @@ Super + Shift + V      Toggle floating for current window
 Super + mouse left     Drag window
 Super + mouse middle   Toggle floating for current window
 Super + mouse right    Resize window
-Super + comma / slash  Focus previous / next monitor
+Super + O              Switch to other monitor (warps cursor)
+Super + Shift + O      Move window to other monitor and follow (warps cursor)
+Super + comma / slash  Focus previous / next monitor (warps cursor)
 Super + Shift + comma / slash   Send window to previous / next monitor
 Super + Alt + M        Display layout presets and ARandR
 Super + Alt + E        Network settings

@@ -128,6 +128,8 @@ static const Key keys[] = {
     { MOD|ControlMask, XK_Up, incnmaster, {.i = +1} },
     { MOD|ControlMask, XK_Down, incnmaster, {.i = -1} },
     { MOD|ShiftMask, XK_Return, zoom, {0} },
+    { MOD, XK_o, focusmon, {.i = +1} },
+    { MOD|ShiftMask, XK_o, followmon, {.i = +1} },
     { MOD, XK_comma, focusmon, {.i = -1} },
     { MOD, XK_slash, focusmon, {.i = +1} },
     { MOD|ShiftMask, XK_comma, tagmon, {.i = -1} },

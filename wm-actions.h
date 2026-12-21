@@ -69,11 +69,52 @@ windowviewtag(const Client *c)
 }
 
 static void
+warpmon(Monitor *m)
+{
+    XEvent ev;
+    int x, y;
+
+    if (!dpy || !m)
+        return;
+    if (m->sel && ISVISIBLE(m->sel)) {
+        x = m->sel->x + m->sel->w / 2;
+        y = m->sel->y + m->sel->h / 2;
+    } else {
+        x = m->wx + m->ww / 2;
+        y = m->wy + m->wh / 2;
+    }
+    XWarpPointer(dpy, None, root, 0, 0, 0, 0, x, y);
+    XSync(dpy, False);
+    while (XCheckMaskEvent(dpy, EnterWindowMask, &ev))
+        ;
+}
+
+static void
+followmon(const Arg *arg)
+{
+    Client *c = selmon->sel;
+    Monitor *m;
+
+    if (!c || !mons->next)
+        return;
+    m = dirtomon(arg->i);
+    if (m == selmon)
+        return;
+    sendmon(c, m);
+    unfocus(selmon->sel, 0);
+    selmon = m;
+    focus(c);
+    restack(selmon);
+    warpmon(selmon);
+}
+
+static void
 activatewindow(Client *c)
 {
     unsigned int tagmask = windowviewtag(c);
+    int changed_mon = (c->mon != selmon);
 
-    if (c->mon != selmon) {
+    if (changed_mon) {
         unfocus(selmon->sel, 0);
         selmon = c->mon;
     }
@@ -81,6 +122,8 @@ activatewindow(Client *c)
         view(&(Arg){.ui = tagmask});
     focus(c);
     restack(selmon);
+    if (changed_mon)
+        warpmon(selmon);
 }
 
 static void
