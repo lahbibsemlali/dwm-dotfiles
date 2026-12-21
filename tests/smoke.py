@@ -138,6 +138,13 @@ class DesktopTests(unittest.TestCase):
             "-matching", "fuzzy",
         ])
 
+    def test_launcher_targets_active_monitor_instead_of_xinerama_index(self):
+        env = self.stub("rofi", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        self.run_command("bin/dwm-action", "launcher", "0", env=env)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "-theme", str(ROOT / ".build/config/rofi.rasi"), "-m", "-5", "-show", "drun",
+        ])
+
     def test_shortcut_picker_reads_the_markdown_keybinds(self):
         env = self.stub("rofi", 'cat > "$_TEST_LOG"\n')
         self.run_command("bin/dwm-action", "help", env=env)
