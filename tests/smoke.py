@@ -207,6 +207,59 @@ fi
         self.assertIn("--output HDMI-1 --auto --preferred --right-of eDP-1", args[0])
         self.assertIn("--output HDMI-2 --off", args[0])
 
+    def test_displays_aligns_mixed_resolutions_supports_dp_and_presets(self):
+        wp_log = self.temp / "wp.log"
+        self.stub("dwm-action", 'printf "%s\\n" "$*" >> "$_TEST_WP"\n')
+        env = self.stub("xrandr", '''if [ "$1" = --current ]; then
+    printf '%s\\n' \
+        'eDP-1 connected primary 1920x1200+0+0' \
+        '   1920x1200     60.00*+' \
+        'HDMI-1 connected 2560x1440+1920+0' \
+        '   2560x1440     59.95*+' \
+        'DP-1 disconnected'
+else
+    printf '%s\\n' "$*" >> "$_TEST_LOG"
+fi
+''')
+        env.update(DWM_DISPLAY_STATE=str(self.temp / "topology"), _TEST_WP=str(wp_log))
+
+        self.run_command("bin/dwm-displays", "right", env=env)
+        self.run_command("bin/dwm-displays", "above", env=env)
+        self.run_command("bin/dwm-displays", "external-only", env=env)
+        self.run_command("bin/dwm-displays", "laptop-only", env=env)
+
+        calls = self.log.read_text().splitlines()
+        self.assertIn("--output eDP-1 --auto --primary --pos 0x240", calls[0])
+        self.assertIn("--output HDMI-1 --auto --preferred --pos 1920x0", calls[0])
+        self.assertIn("--output DP-1 --off", calls[0])
+        self.assertIn("--output eDP-1 --auto --primary --pos 320x1440", calls[1])
+        self.assertIn("--output HDMI-1 --auto --preferred --pos 0x0", calls[1])
+        self.assertIn("--output eDP-1 --off --output HDMI-1 --auto --preferred --primary --pos 0x0", calls[2])
+        self.assertIn("--output eDP-1 --auto --primary --pos 0x0 --output HDMI-1 --off", calls[3])
+        self.assertEqual(wp_log.read_text().splitlines(), ["wallpaper-restore"] * 4)
+
+        env = self.stub("xrandr", '''if [ "$1" = --current ]; then
+    printf '%s\\n' \
+        'eDP-1 connected primary 1920x1200+0+0' \
+        '   1920x1200     60.00*+' \
+        'DP-1 connected' \
+        '   2560x1440     60.00 +'
+else
+    printf '%s\\n' "$*" >> "$_TEST_LOG"
+fi
+''')
+        env.update(DWM_DISPLAY_STATE=str(self.temp / "dp-topology"), _TEST_WP=str(wp_log))
+        self.run_command("bin/dwm-displays", "--hotplug", env=env)
+        dp_call = self.log.read_text().splitlines()[-1]
+        self.assertIn("--output DP-1 --auto --preferred --pos 1920x0", dp_call)
+
+    def test_display_menu_invokes_dwm_displays_preset(self):
+        self.stub("dwm-displays", 'printf "%s\\n" "$@" > "$_TEST_LOG"\n')
+        self.stub("notify-send", "exit 0\n")
+        env = self.stub("rofi", 'printf "Extend above\\n"\n')
+        self.run_command("bin/dwm-action", "displays", env=env)
+        self.assertEqual(self.log.read_text().strip(), "above")
+
     def test_status_uses_ascii_for_x11_string(self):
         self.stub("wpctl", 'printf "Volume: 0.65\\n"\n')
         self.stub("dunstctl", 'printf "false\\n"\n')

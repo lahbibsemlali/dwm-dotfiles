@@ -2,36 +2,74 @@
 set -euo pipefail
 export LC_ALL=C
 
-case "$*" in
-    '') state= ;;
-    --hotplug) state=${DWM_DISPLAY_STATE:?} ;;
-    *) printf 'Usage: %s\n' "${0##*/}" >&2; exit 2 ;;
+state=
+mode=
+case "${1-}" in
+    '') mode=${DWM_DISPLAY_MODE:-right} ;;
+    --hotplug)
+        state=${DWM_DISPLAY_STATE:?}
+        mode=${DWM_DISPLAY_MODE:-right}
+        ;;
+    right|left|above|external-only|laptop-only|mirror)
+        mode=$1
+        state=${DWM_DISPLAY_STATE:-}
+        ;;
+    *)
+        printf 'Usage: %s [--hotplug | right | left | above | external-only | laptop-only | mirror]\n' "${0##*/}" >&2
+        exit 2
+        ;;
 esac
+if (( $# > 1 )); then
+    printf 'Usage: %s [--hotplug | right | left | above | external-only | laptop-only | mirror]\n' "${0##*/}" >&2
+    exit 2
+fi
 
 outputs=$(xrandr --current)
 laptop=
 other_output=0
-connected_hdmi=()
-disconnected_hdmi=()
+connected_ext=()
+disconnected_ext=()
 topology=()
-while read -r output connection _; do
-    case "$connection" in connected|disconnected) ;; *) continue ;; esac
-    topology+=("$output:$connection")
-    case "$output:$connection" in
-        eDP*:connected|LVDS*:connected) laptop=$output ;;
-        HDMI*:connected) connected_hdmi+=("$output") ;;
-        HDMI*:disconnected) disconnected_hdmi+=("$output") ;;
-        VIRTUAL*:*|*:disconnected) ;;
-        *) other_output=1 ;;
-    esac
+declare -A width=() height=()
+current_output=
+
+while IFS= read -r line; do
+    if [[ $line =~ ^([A-Za-z0-9-]+)[[:space:]]+(connected|disconnected)([[:space:]]|$) ]]; then
+        output=${BASH_REMATCH[1]}
+        connection=${BASH_REMATCH[2]}
+        current_output=$output
+        topology+=("$output:$connection")
+        case "$output:$connection" in
+            eDP*:connected|LVDS*:connected) laptop=$output ;;
+            HDMI*:connected|DP*:connected|DisplayPort*:connected|DVI*:connected|VGA*:connected)
+                connected_ext+=("$output")
+                ;;
+            HDMI*:disconnected|DP*:disconnected|DisplayPort*:disconnected|DVI*:disconnected|VGA*:disconnected)
+                disconnected_ext+=("$output")
+                ;;
+            VIRTUAL*:*|*:disconnected) ;;
+            *) other_output=1 ;;
+        esac
+        if [[ $line =~ ([0-9]+)x([0-9]+)\+ ]]; then
+            width["$output"]=${BASH_REMATCH[1]}
+            height["$output"]=${BASH_REMATCH[2]}
+        fi
+    elif [[ -n $current_output && $line =~ ^[[:space:]]+([0-9]+)x([0-9]+)[[:space:]].*\+ ]]; then
+        width["$current_output"]=${BASH_REMATCH[1]}
+        height["$current_output"]=${BASH_REMATCH[2]}
+    elif [[ -n $current_output && -z ${width[$current_output]-} && $line =~ ^[[:space:]]+([0-9]+)x([0-9]+)[[:space:]] ]]; then
+        width["$current_output"]=${BASH_REMATCH[1]}
+        height["$current_output"]=${BASH_REMATCH[2]}
+    fi
 done <<<"$outputs"
 
 signature=$(printf '%s\n' "${topology[@]}" | sort)
-if [[ -n $state && -r $state && $(cat -- "$state") == "$signature" ]]; then
+if [[ ${1-} == --hotplug && -n $state && -r $state && $(cat -- "$state") == "$signature" ]]; then
     exit 0
 fi
+
 if [[ -z $laptop ]] || (( other_output )); then
-    if [[ -n $state ]]; then
+    if [[ ${1-} == --hotplug && -n $state ]]; then
         printf '%s\n' "$signature" >"$state"
         exit 0
     fi
@@ -39,14 +77,123 @@ if [[ -z $laptop ]] || (( other_output )); then
     exit 1
 fi
 
-args=(--output "$laptop" --auto --primary --pos 0x0)
-left=$laptop
-for output in "${connected_hdmi[@]}"; do
-    args+=(--output "$output" --auto --preferred --right-of "$left")
-    left=$output
-done
-for output in "${disconnected_hdmi[@]}"; do
-    args+=(--output "$output" --off)
-done
+ext_primary=${DWM_EXTERNAL_PRIMARY:-0}
+args=()
+
+if (( ${#connected_ext[@]} == 0 )) || [[ $mode == laptop-only ]]; then
+    args+=(--output "$laptop" --auto --primary --pos 0x0)
+    for output in "${connected_ext[@]}" "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+elif [[ $mode == external-only ]]; then
+    primary_ext=${connected_ext[0]}
+    args+=(--output "$laptop" --off)
+    args+=(--output "$primary_ext" --auto --preferred --primary --pos 0x0)
+    left=$primary_ext
+    for output in "${connected_ext[@]:1}"; do
+        args+=(--output "$output" --auto --preferred --right-of "$left")
+        left=$output
+    done
+    for output in "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+elif [[ $mode == mirror ]]; then
+    args+=(--output "$laptop" --auto --primary --pos 0x0)
+    for output in "${connected_ext[@]}"; do
+        args+=(--output "$output" --auto --same-as "$laptop")
+    done
+    for output in "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+elif [[ $mode == above ]]; then
+    first_ext=${connected_ext[0]}
+    lw=${width[$laptop]:-0}
+    ew=${width[$first_ext]:-0}
+    eh=${height[$first_ext]:-0}
+    if (( lw > 0 && ew > 0 && eh > 0 )); then
+        laptop_x=$(( ew > lw ? (ew - lw) / 2 : 0 ))
+        ext_x=$(( lw > ew ? (lw - ew) / 2 : 0 ))
+        laptop_primary=(--primary)
+        ext_primary_flag=()
+        if [[ $ext_primary == 1 ]]; then
+            laptop_primary=()
+            ext_primary_flag=(--primary)
+        fi
+        args+=(--output "$laptop" --auto "${laptop_primary[@]}" --pos "${laptop_x}x${eh}")
+        args+=(--output "$first_ext" --auto --preferred "${ext_primary_flag[@]}" --pos "${ext_x}x0")
+    else
+        args+=(--output "$laptop" --auto --primary --pos 0x0)
+        args+=(--output "$first_ext" --auto --preferred --above "$laptop")
+    fi
+    left=$first_ext
+    for output in "${connected_ext[@]:1}"; do
+        args+=(--output "$output" --auto --preferred --right-of "$left")
+        left=$output
+    done
+    for output in "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+elif [[ $mode == left ]]; then
+    first_ext=${connected_ext[0]}
+    lh=${height[$laptop]:-0}
+    ew=${width[$first_ext]:-0}
+    eh=${height[$first_ext]:-0}
+    laptop_primary=(--primary)
+    ext_primary_flag=()
+    if [[ $ext_primary == 1 ]]; then
+        laptop_primary=()
+        ext_primary_flag=(--primary)
+    fi
+    if (( lh > 0 && ew > 0 && eh > 0 && lh != eh )); then
+        laptop_y=$(( eh > lh ? eh - lh : 0 ))
+        ext_y=$(( lh > eh ? lh - eh : 0 ))
+        args+=(--output "$first_ext" --auto --preferred "${ext_primary_flag[@]}" --pos "0x${ext_y}")
+        args+=(--output "$laptop" --auto "${laptop_primary[@]}" --pos "${ew}x${laptop_y}")
+    else
+        args+=(--output "$laptop" --auto "${laptop_primary[@]}" --pos 0x0)
+        args+=(--output "$first_ext" --auto --preferred "${ext_primary_flag[@]}" --left-of "$laptop")
+    fi
+    left=$first_ext
+    for output in "${connected_ext[@]:1}"; do
+        args+=(--output "$output" --auto --preferred --left-of "$left")
+        left=$output
+    done
+    for output in "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+else
+    # Default: extend external to the right of laptop (bottom-aligned when heights differ).
+    first_ext=${connected_ext[0]}
+    lw=${width[$laptop]:-0}
+    lh=${height[$laptop]:-0}
+    eh=${height[$first_ext]:-0}
+    laptop_primary=(--primary)
+    ext_primary_flag=()
+    if [[ $ext_primary == 1 ]]; then
+        laptop_primary=()
+        ext_primary_flag=(--primary)
+    fi
+    if (( lw > 0 && lh > 0 && eh > 0 && lh != eh )); then
+        laptop_y=$(( eh > lh ? eh - lh : 0 ))
+        ext_y=$(( lh > eh ? lh - eh : 0 ))
+        args+=(--output "$laptop" --auto "${laptop_primary[@]}" --pos "0x${laptop_y}")
+        args+=(--output "$first_ext" --auto --preferred "${ext_primary_flag[@]}" --pos "${lw}x${ext_y}")
+    else
+        args+=(--output "$laptop" --auto "${laptop_primary[@]}" --pos 0x0)
+        args+=(--output "$first_ext" --auto --preferred "${ext_primary_flag[@]}" --right-of "$laptop")
+    fi
+    left=$first_ext
+    for output in "${connected_ext[@]:1}"; do
+        args+=(--output "$output" --auto --preferred --right-of "$left")
+        left=$output
+    done
+    for output in "${disconnected_ext[@]}"; do
+        args+=(--output "$output" --off)
+    done
+fi
+
 xrandr "${args[@]}"
 if [[ -n $state ]]; then printf '%s\n' "$signature" >"$state"; fi
+if [[ -n ${DWM_DESKTOP:-} ]] && command -v dwm-action >/dev/null 2>&1; then
+    dwm-action wallpaper-restore >/dev/null 2>&1 || :
+fi

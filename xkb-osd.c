@@ -358,13 +358,24 @@ apply_window_shape(Display *dpy, Window win, int w, int h)
     XFreePixmap(dpy, mask);
 }
 
+static int
+ignore_bad_window(Display *dpy, XErrorEvent *ev)
+{
+    (void)dpy;
+    if (ev->error_code == BadWindow || ev->error_code == BadDrawable)
+        return 0;
+    return 0;
+}
+
 static void
-active_monitor_rect(Display *dpy, int screen, int *mx, int *my, int *mw, int *mh)
+active_monitor_rect(Display *dpy, int screen, Window focus_win,
+                    int *mx, int *my, int *mw, int *mh)
 {
     Window root = RootWindow(dpy, screen);
     Window root_ret, child_ret;
     int px = 0, py = 0, wx = 0, wy = 0;
     unsigned int mask = 0;
+    int have_point = 0;
 
     *mx = 0;
     *my = 0;
@@ -382,8 +393,26 @@ active_monitor_rect(Display *dpy, int screen, int *mx, int *my, int *mw, int *mh
         return;
     }
 
+    if (focus_win != None) {
+        int gx = 0, gy = 0, rx = 0, ry = 0;
+        unsigned int gw = 0, gh = 0, bw = 0, depth = 0;
+        XErrorHandler prev = XSetErrorHandler(ignore_bad_window);
+        Status ok = XGetGeometry(dpy, focus_win, &root_ret, &gx, &gy, &gw, &gh, &bw, &depth);
+        if (ok && XTranslateCoordinates(dpy, focus_win, root, 0, 0, &rx, &ry, &child_ret)) {
+            px = rx + (int)gw / 2;
+            py = ry + (int)gh / 2;
+            have_point = 1;
+        }
+        XSync(dpy, False);
+        XSetErrorHandler(prev);
+    }
+
+    if (!have_point &&
+        XQueryPointer(dpy, root, &root_ret, &child_ret, &px, &py, &wx, &wy, &mask))
+        have_point = 1;
+
     int chosen = 0;
-    if (XQueryPointer(dpy, root, &root_ret, &child_ret, &px, &py, &wx, &wy, &mask)) {
+    if (have_point) {
         for (int i = 0; i < count; i++) {
             if (px >= info[i].x_org && px < info[i].x_org + info[i].width &&
                 py >= info[i].y_org && py < info[i].y_org + info[i].height) {
@@ -509,7 +538,7 @@ create_osd_window(Display *dpy, int screen, int w, int h)
 }
 
 static void
-show_osd(Display *dpy, int screen, Window win, int *cur_w, int *cur_h,
+show_osd(Display *dpy, int screen, Window win, Window focus_win, int *cur_w, int *cur_h,
          const LayoutInfo layouts[MaxGroups], int count, int active)
 {
     int w = PadOuter * 2 + count * TileWidth + (count - 1) * TileGap;
@@ -523,7 +552,7 @@ show_osd(Display *dpy, int screen, Window win, int *cur_w, int *cur_h,
         *cur_h = h;
     }
 
-    active_monitor_rect(dpy, screen, &mx, &my, &mw, &mh);
+    active_monitor_rect(dpy, screen, focus_win, &mx, &my, &mw, &mh);
     XMoveWindow(dpy, win, mx + (mw - w) / 2, my + (mh - h) / 2);
     XMapRaised(dpy, win);
     render_osd(dpy, screen, win, w, h, layouts, count, active);
@@ -593,7 +622,8 @@ main(int argc, char **argv)
     int64_t hide_at = 0;
 
     if (show_once) {
-        show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
+        show_osd(dpy, screen, win, query_active_window(dpy, root, net_active),
+                 &win_w, &win_h, layouts, count, active);
         visible = 1;
         hide_at = now_ms() + duration;
     }
@@ -621,7 +651,9 @@ main(int argc, char **argv)
                             suppress_osd_group = -1;
                             count = load_layouts(dpy, layouts);
                             wake_status_bar();
-                            show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
+                            show_osd(dpy, screen, win,
+                                     query_active_window(dpy, root, net_active),
+                                     &win_w, &win_h, layouts, count, active);
                             visible = 1;
                             hide_at = now_ms() + duration;
                         }
@@ -635,7 +667,9 @@ main(int argc, char **argv)
                         active = state.group;
                     wake_status_bar();
                     if (visible)
-                        show_osd(dpy, screen, win, &win_w, &win_h, layouts, count, active);
+                        show_osd(dpy, screen, win,
+                                 query_active_window(dpy, root, net_active),
+                                 &win_w, &win_h, layouts, count, active);
                 }
             } else if (per_window && ev.type == PropertyNotify &&
                        ev.xproperty.window == root &&

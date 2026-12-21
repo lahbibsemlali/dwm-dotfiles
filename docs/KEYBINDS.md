@@ -34,7 +34,7 @@ Super + mouse middle   Toggle floating for current window
 Super + mouse right    Resize window
 Super + comma / slash  Focus previous / next monitor
 Super + Shift + comma / slash   Send window to previous / next monitor
-Super + Alt + M        Display settings
+Super + Alt + M        Display layout presets and ARandR
 Super + Alt + E        Network settings
 Super + Alt + B        Bluetooth quick-connect menu
 Super + Alt + A        Audio settings

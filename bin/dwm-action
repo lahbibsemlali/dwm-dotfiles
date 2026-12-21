@@ -57,7 +57,7 @@ status_menu() {
         Wi-Fi) terminal --title Network nmtui ;;
         'Saved Wi-Fi profiles') wifi_profiles ;;
         Bluetooth) bluetooth_menu ;;
-        Displays) exec arandr ;;
+        Displays) display_menu ;;
         Notifications) notification_menu ;;
         'Night light') night_light ;;
         Caffeine) caffeine_toggle ;;
@@ -263,6 +263,34 @@ night_light() {
     esac
 }
 
+display_menu() {
+    local choice mode output
+    choice=$(printf '%s\n' \
+        'Extend right' \
+        'Extend left' \
+        'Extend above' \
+        'External monitor only' \
+        'Laptop screen only' \
+        'Mirror displays' \
+        'Open ARandR' \
+        | "${picker[@]}" -p Displays) || return 0
+    case "$choice" in
+        'Extend right') mode=right ;;
+        'Extend left') mode=left ;;
+        'Extend above') mode=above ;;
+        'External monitor only') mode=external-only ;;
+        'Laptop screen only') mode=laptop-only ;;
+        'Mirror displays') mode=mirror ;;
+        'Open ARandR') exec arandr ;;
+        *) return 0 ;;
+    esac
+    if output=$(dwm-displays "$mode" 2>&1); then
+        notify-send 'Displays' "$choice"
+    else
+        notify-send 'Display layout failed' "$output"
+    fi
+}
+
 show_help() {
     exec "${picker[@]}" -i -p "$1" < "$2"
 }
@@ -432,7 +460,7 @@ case "${1-}" in
         refresh_status
         ;;
     audio) exec pavucontrol ;;
-    displays) exec arandr ;;
+    displays) display_menu ;;
     status-menu) status_menu ;;
     notifications) notification_menu ;;
     notification-actions) exec "${picker[@]}" -i -p Notifications ;;
